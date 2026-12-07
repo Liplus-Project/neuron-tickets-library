@@ -82,6 +82,16 @@ def _exit(args: argparse.Namespace, token: str, database: Path) -> None:
         _paused_path(args.port).unlink(missing_ok=True)
 
 
+def _open_registration() -> None:
+    """Open the Japanese MCP registration window (#373) as its own process."""
+    import subprocess
+    from .shared_proxy import _entry_command
+
+    subprocess.Popen(_entry_command("--configure-clients"), stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def _run_tray(args: argparse.Namespace, token: str, database: Path,
               config: dict[str, Any], marker: Path, fingerprint: str) -> None:
     from ctypes import wintypes
@@ -283,6 +293,7 @@ def _run_tray(args: argparse.Namespace, token: str, database: Path,
                            7, "Cancel download")
         user32.AppendMenuW(handle, MF_STRING | (0 if updates["candidate"] else MF_GRAYED),
                            8, "Open release page")
+        user32.AppendMenuW(handle, MF_STRING, 9, "MCP の登録...")
         user32.AppendMenuW(handle, MF_STRING, 3, "Exit")
         point = POINT()
         user32.GetCursorPos(ctypes.byref(point))
@@ -317,6 +328,8 @@ def _run_tray(args: argparse.Namespace, token: str, database: Path,
                 import webbrowser
 
                 webbrowser.open(updates["candidate"].release_url)
+            elif choice == 9:
+                _open_registration()
         except (RuntimeError, OSError):
             user32.MessageBoxW(hwnd, "The operation failed. Check the NTL diagnostic log.",
                                "NTL shared MCP", 0x10)

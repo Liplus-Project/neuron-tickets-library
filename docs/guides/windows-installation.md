@@ -11,7 +11,7 @@ EXE は未署名。SHA-256 は配布元の身元を証明しない。インス�
 Visual C++ Redistributable の別途導入は不要。同梱の x64 VC runtime 4 DLL を使う。
 
 セットアップでは NTL と Microsoft Visual C++ runtime の条項を確認して進める。
-無人導入は `/ACCEPTVCRUNTIME=yes` で同意を明示する。既定の導入先は
+無人導入は `/ACCEPTVCRUNTIME=yes` で同意を明示する。無い場合は何も変えずに止まり、`/SUPPRESSMSGBOXES` が無ければ理由を表示する。既定の導入先は
 `%LOCALAPPDATA%\Programs\Neuron Tickets Library`。ライセンスは **Licenses and notices** または
 `licenses/README.txt` にあり、`licenses/manifest.json` に文書・DLL の SHA-256 と出自を記録する。
 Windows PowerShell 5.1 と WMI を初回共有本体・トレイ起動に使う。
@@ -19,23 +19,38 @@ Windows PowerShell 5.1 と WMI を初回共有本体・トレイ起動に使う�
 
 ## 共通 MCP 登録
 
-**Configure MCP clients** (`NTL.exe --configure-clients`) で次を個別に選ぶ。
+登録は日本語の **MCP の登録** 画面で行う。開く入口は二つ。
 
-- `codex`: ユーザーの Codex `config.toml`。同じローカル Codex ホストの CLI と Codex / ChatGPT Desktop が共有する。
-- `claude-user`: ホームの `.claude.json` の user scope。各プロジェクトで同じ入口を利用する。
-- `claude-desktop`: 通常版または Store 版の実在設定。複数候補なら選ぶ。
-- `claude-project`: 従来のフォルダー選択と `.mcp.json` 登録。既存 project scope の互換入口。
+- セットアップの完了画面で登録画面を開く項目を選ぶ。
+- NTL のトレイアイコンのメニューから **MCP の登録...** を選ぶ。席を足したときや Codex を入れ直したときは、ここからやり直す。
 
-新しい共通登録は導入 EXE と `--shared` のみを設定する。Codex は token 等を
-`env_vars` の変数名で透過指定し、値を TOML へ保存しない。他サーバーを保持し、同名登録は
-安全な要約を確認して置換するか選ぶ。変更前の native ファイルは
-`%USERPROFILE%\.ntl\backups\clients` に退避する。CLI の出力や秘密値は画面に転記しない。
-project 互換登録は `${NTL_MCP_EXE} --shared` を使い、旧 user scope 削除も個別選択する。
-共有する `.mcp.json` を使うマシンには NTL とそのマシンの `NTL_MCP_EXE` が必要。
+スタートメニューには登録用の項目を置かない（v0.5.0 の **Configure MCP clients** はセットアップが消す）。
+画面では登録する AI を選び、**登録** を押す。結果は登録できたもの・できなかったものと理由を一つの画面で示す。
+
+- Codex: ユーザーの Codex `config.toml`。同じローカル Codex ホストの CLI と Codex / ChatGPT Desktop が共有する。
+- Claude Code（このユーザーの全プロジェクト）: ホームの `.claude.json` の user scope。
+- Claude Desktop: 通常版と Store 版の実在設定。見つかった設定すべてに登録する。
+- Claude Code（プロジェクトごと）: 選んだフォルダの `.mcp.json`。
+
+各登録には導入 EXE と `--shared` だけを書く。Codex は token 等を `env_vars` の変数名で透過指定し、
+値を TOML へ保存しない。Codex CLI や Claude CLI は使わず、設定ファイルを直接書く。
+他サーバーと他の設定はそのまま残し、既存の `ntl-shared` と旧名 `ngr-shared` は置き換える。
+変更前の設定ファイルは `%USERPROFILE%\.ntl\backups\clients` に退避する。
+自動で書き換えられない形（Codex の `[mcp_servers]` 内のインライン定義など）は書かずに理由を示す。
+project 登録は `${NTL_MCP_EXE} --shared` を使う。共有する `.mcp.json` を使うマシンには NTL とそのマシンの `NTL_MCP_EXE` が必要。
+
+AI やスクリプトからはコマンドで登録する。確認の質問は出さない。
+
+```powershell
+NTL.exe --configure-clients --codex --claude-project D:\path\to\project
+NTL.exe --configure-clients --status
+```
+
+`--codex`、`--claude-user`、`--claude-desktop`、`--claude-project <DIR>`（複数可）を組み合わせる。
+一つでも失敗すると終了コード 1 を返し、失敗したものと理由を標準エラーに出す。引数なしで実行すると登録画面を開く。
 
 Claude Desktop 通常版は公式の `%APPDATA%\Claude\claude_desktop_config.json`。
 Store 版は `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` の実在ファイルを探す。
-候補がない・複数ある場合は **Settings > Developer > Edit Config** で開くファイルを選ぶ。
 パッケージ ID は固定しない。設定と再起動条件は [MCP 公式ガイド](https://modelcontextprotocol.io/docs/develop/connect-local-servers)、
 user scope は [Claude Code 公式仕様](https://code.claude.com/docs/en/mcp#user-scope)、
 同じ Codex ホストの共有は [OpenAI 公式仕様](https://learn.chatgpt.com/docs/extend/mcp) に基づく。
@@ -74,9 +89,9 @@ v0.5.0 で名前が Neuron Graph RAG（NGR）から Neuron Tickets Library（NTL
 2. NTL のセットアップを実行する。導入先は `%LOCALAPPDATA%\Programs\Neuron Tickets Library` になり、
    旧導入先 `%LOCALAPPDATA%\Programs\Neuron Graph RAG`（`NGR.exe`）とその Start メニュー項目は削除される。
    旧 `NGR.exe` が動いていればセットアップが終了を求める。
-3. 完了画面の **Re-register MCP clients** を選んだまま終える。旧 `ngr-shared` の登録は旧 `NGR.exe` を指して
+3. 完了画面の登録画面を開く項目を選んだまま終え、開いた画面で登録する。旧 `ngr-shared` の登録は旧 `NGR.exe` を指して
    いるため、`ntl-shared` へ登録し直す。登録処理は旧登録をバックアップしてから置き換える。
-   後からでも **Configure MCP clients** で同じことができる。
+   後からでもトレイの **MCP の登録...** で同じことができる。
 4. クライアントを開き直す。最初の共有 MCP 起動で `~/.ngr` が `~/.ntl` へ移る。旧 NGR が動いていれば
    移さずに停止を求めるので、終了してから開き直す。`NTL.exe --migrate-home --confirm-stopped` でも移せる。
 
@@ -94,7 +109,7 @@ project 登録もそのまま起動できる。移行期間中、NTL は `NTL_*`
 2. v0.3.0 以降のセットアップでプログラムを更新する。DB をインストーラーで移動しない。
 3. 新 EXE を `NTL.exe --migrate-home --confirm-stopped` で実行する。
 4. 整合性確認済み `.ntl/db/knowledge.db` と `.ntl/backups/legacy-knowledge.db`、完了記録を確認する。
-5. **Configure MCP clients** で既存入口を退避して共通登録へ切り替え、クライアントを開き直す。
+5. トレイの **MCP の登録...** で既存入口を退避して共通登録へ切り替え、クライアントを開き直す。
 
 稼働中 NTL、SQLite writer、既存移行先、破損、移行中の再起動は拒否する。
 コピーや設定保存が失敗した場合は旧 DB とコピーを保持し、`home-migration.pending` で新規起動を止める。

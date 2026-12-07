@@ -38,29 +38,33 @@ def migration_completed(home: Path) -> bool:
         return False
 
 
-def _runtime_processes(*, legacy_only: bool = False) -> bool:
-    """Report whether an NGR (legacy) or NTL runtime process other than this one is running."""
+def _runtime_processes(*, legacy_only: bool = False) -> list[str]:
+    """List NGR (legacy) or NTL runtime processes other than this one as "name (PID n)".
+
+    Only the executable name and PID are reported: command lines may contain secrets.
+    """
     names = LEGACY_PROCESS_NAMES + (() if legacy_only else CURRENT_PROCESS_NAMES)
     modules = LEGACY_PROCESS_MODULES + (() if legacy_only else CURRENT_PROCESS_MODULES)
     if os.name == "nt":
-        # Return only a boolean. Command lines may contain secrets.
         name_test = " -or ".join(f"$_.Name -eq '{name}'" for name in names if name.endswith(".exe"))
-        script = ("$p=Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { "
+        script = ("$p=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { "
                   "$_.ProcessId -ne $env:_NTL_MIGRATOR_PID -and "
                   f"({name_test} -or $_.CommandLine -match '{'|'.join(modules)}') -and "
-                  "$_.CommandLine -notmatch '--migrate-home|--version|--configure-clients' }; "
-                  "if ($p) { 'running' } else { 'stopped' }")
+                  "$_.CommandLine -notmatch '--migrate-home|--version|--configure-clients' }); "
+                  "'checked'; foreach ($q in $p) { '{0} (PID {1})' -f $q.Name, $q.ProcessId }")
         environment = dict(os.environ, _NTL_MIGRATOR_PID=str(os.getpid()))
         result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
                                 env=environment, capture_output=True, text=True, timeout=20)
-        if result.returncode != 0 or result.stdout.strip() not in ("running", "stopped"):
+        lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        if result.returncode != 0 or not lines or lines[0] != "checked":
             raise RuntimeError("Could not verify that NGR / NTL processes have stopped")
-        return result.stdout.strip() == "running"
+        return lines[1:]
     proc = Path("/proc")
     if not proc.is_dir():
         raise RuntimeError("Automatic process verification is unavailable on this platform")
     module_args = {module.encode() for module in modules}
     module_args |= {module.encode() + b".tray_controller" for module in modules}
+    found = []
     for item in proc.iterdir():
         if not item.name.isdecimal() or int(item.name) == os.getpid():
             continue
@@ -72,8 +76,12 @@ def _runtime_processes(*, legacy_only: bool = False) -> bool:
             raise RuntimeError("Could not inspect processes before migration") from error
         if (module_args.intersection(args)
                 or any(Path(os.fsdecode(arg)).name in names for arg in args if arg)):
-            return True
-    return False
+            found.append(f"{Path(os.fsdecode(args[0])).name} (PID {item.name})")
+    return found
+
+
+def _running(found: list[str]) -> str:
+    return "running: " + ", ".join(found)
 
 
 def migrate_legacy_home(home: str | Path | None = None) -> dict | None:
@@ -97,9 +105,10 @@ def migrate_legacy_home(home: str | Path | None = None) -> dict | None:
     try:
         if not source.is_dir():
             return None
-        if _runtime_processes(legacy_only=True):
+        found = _runtime_processes(legacy_only=True)
+        if found:
             raise ValueError("Legacy ~/.ngr must move to ~/.ntl: exit every NGR client and the old NGR tray, "
-                             "then restart or run --migrate-home --confirm-stopped")
+                             "then restart or run --migrate-home --confirm-stopped (" + _running(found) + ")")
         receipt = target / LEGACY_HOME_RECEIPT
         try:
             record = json.loads(receipt.read_text(encoding="utf-8"))
@@ -215,8 +224,10 @@ def migrate_home(*, home: str | Path | None = None, confirm_stopped: bool = Fals
     root = (Path.home() if home is None else Path(home)).resolve()
     if not confirm_stopped:
         raise ValueError("Exit every NGR / NTL client and tray, then pass --confirm-stopped")
-    if _runtime_processes():
-        raise RuntimeError("NGR / NTL processes are running; exit all clients and the tray before migration")
+    found = _runtime_processes()
+    if found:
+        raise RuntimeError("NGR / NTL processes are running; exit all clients and the tray before migration ("
+                           + _running(found) + ")")
     moved = migrate_legacy_home(root)
     if moved is not None and not (root / ".ngrdb/knowledge.db").is_file():
         return moved
@@ -241,8 +252,10 @@ def migrate_home(*, home: str | Path | None = None, confirm_stopped: bool = Fals
         for directory in (root / ".ngrdb", ntl_home(root)):
             for lock in sorted(directory.glob("shared-local-mcp-*.lock")):
                 stack.enter_context(_exclusive_file(lock))
-        if _runtime_processes():
-            raise RuntimeError("NGR / NTL restarted during migration preparation; stop clients and retry")
+        found = _runtime_processes()
+        if found:
+            raise RuntimeError("NGR / NTL restarted during migration preparation; stop clients and retry ("
+                               + _running(found) + ")")
         writer = stack.enter_context(closing(sqlite3.connect(source, timeout=0)))
         writer.execute("BEGIN IMMEDIATE")
         try:
@@ -272,8 +285,10 @@ def migrate_home(*, home: str | Path | None = None, confirm_stopped: bool = Fals
                     raise RuntimeError("Migration output differs from the stopped source; preserve files and inspect backups")
             record.update(status="copied", destination_digest=_digest(target), backup_digest=_digest(backup))
             atomic_json(receipt, record)
-            if _runtime_processes():
-                raise RuntimeError("NGR / NTL restarted before configuration cutover; stop clients and retry")
+            found = _runtime_processes()
+            if found:
+                raise RuntimeError("NGR / NTL restarted before configuration cutover; stop clients and retry ("
+                                   + _running(found) + ")")
             old_config = config_path(root)
             config_backup = ntl_home(root) / "backups/config.before-home-migration.json"
             if old_config.is_file() and not config_backup.exists():
@@ -295,8 +310,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         result = migrate_home(confirm_stopped=args.confirm_stopped)
-    except (OSError, ValueError, RuntimeError, sqlite3.Error):
-        parser.exit(2, "NTL migration stopped. Existing data and backups are retained; resolve conflicts and retry.\n")
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+        parser.exit(2, f"NTL migration stopped: {error}\nExisting data and backups are retained; resolve this and retry.\n")
     if "backup" in result:
         print(f"Migration complete: {result['destination']}; recovery backup: {result['backup']}")
     else:

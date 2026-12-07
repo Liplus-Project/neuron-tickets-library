@@ -25,7 +25,7 @@ class SharedHomeTest(unittest.TestCase):
         self.environment = patch.dict(os.environ, {}, clear=True)
         self.environment.start()
         self.addCleanup(self.environment.stop)
-        runtime = patch.object(migration, "_runtime_processes", return_value=False)
+        runtime = patch.object(migration, "_runtime_processes", return_value=[])
         runtime.start()
         self.addCleanup(runtime.stop)
 
@@ -218,7 +218,7 @@ class SharedHomeTest(unittest.TestCase):
         source = self.source()
         with self.assertRaises(ValueError):
             migration.migrate_home(home=self.home)
-        with patch.object(migration, "_runtime_processes", return_value=True):
+        with patch.object(migration, "_runtime_processes", return_value=["NTL.exe (PID 1)"]):
             with self.assertRaises(RuntimeError):
                 migration.migrate_home(home=self.home, confirm_stopped=True)
         writer = sqlite3.connect(source)
@@ -233,7 +233,7 @@ class SharedHomeTest(unittest.TestCase):
 
     def test_runtime_restart_before_cutover_is_rejected_and_recoverable(self):
         self.source()
-        with patch.object(migration, "_runtime_processes", side_effect=[False, False, True]):
+        with patch.object(migration, "_runtime_processes", side_effect=[[], [], ["NTL.exe (PID 1)"]]):
             with self.assertRaises(RuntimeError):
                 migration.migrate_home(home=self.home, confirm_stopped=True)
         self.assertFalse(migration.migration_completed(self.home))

@@ -1,3 +1,4 @@
+﻿; Saved as UTF-8 with BOM: Inno Setup reads the Japanese wizard strings as UTF-8 only with the BOM.
 #ifndef AppVersion
   #error AppVersion must be supplied by the build
 #endif
@@ -45,19 +46,21 @@ Type: filesandordirs; Name: "{app}\_internal\neuron_tickets_library-*.dist-info"
 ; to close an NGR.exe still running from it.
 Type: filesandordirs; Name: "{#LegacyAppDir}"
 Type: filesandordirs; Name: "{userprograms}\Neuron Graph RAG"
+; v0.5.0 had a separate Start menu entry; registration now opens from the tray and the finish page (#373).
+Type: files; Name: "{group}\Configure MCP clients.lnk"
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\Configure MCP clients"; Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"
 Name: "{group}\Licenses and notices"; Filename: "{app}\licenses\README.txt"
 Name: "{group}\Uninstall Neuron Tickets Library"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "Configure Codex or Claude Code MCP connection"; Flags: postinstall skipifsilent unchecked nowait; Check: not UpgradedFromLegacy
+; The same Japanese registration window the tray menu opens (#373); there is no separate Start menu entry.
+Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "MCP の登録ウィンドウを開く（Codex / Claude）"; Flags: postinstall skipifsilent unchecked nowait; Check: not UpgradedFromLegacy
 ; Clients registered as ngr-shared still point at the removed NGR.exe: re-register by default.
-Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "Re-register MCP clients (ngr-shared becomes ntl-shared)"; Flags: postinstall skipifsilent nowait; Check: UpgradedFromLegacy
+Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "MCP の登録ウィンドウを開く（ngr-shared を ntl-shared に置き換え）"; Flags: postinstall skipifsilent nowait; Check: UpgradedFromLegacy
 
 [Code]
 var
@@ -75,6 +78,8 @@ begin
   if WizardSilent and (CompareText(ExpandConstant('{param:ACCEPTVCRUNTIME|}'), 'yes') <> 0) then
   begin
     Log('Silent installation refused: /ACCEPTVCRUNTIME=yes is required.');
+    SuppressibleMsgBox('無人インストールでは、Microsoft Visual C++ ランタイムの条項に同意するため /ACCEPTVCRUNTIME=yes が必要です。何も変更せずにセットアップを止めました。',
+      mbCriticalError, MB_OK, IDOK);
     Result := False;
   end;
 end;

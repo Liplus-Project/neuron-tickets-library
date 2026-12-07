@@ -21,7 +21,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--version":
 if len(sys.argv) > 1 and sys.argv[1] == "--configure-clients":
     from .native_registration import main
 
-    main()
+    main(sys.argv[2:])
     raise SystemExit(0)
 
 if len(sys.argv) > 1 and sys.argv[1] == "--tray-controller":
