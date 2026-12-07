@@ -1,3 +1,4 @@
+﻿; Saved as UTF-8 with BOM: Inno Setup reads the Japanese wizard strings as UTF-8 only with the BOM.
 #ifndef AppVersion
   #error AppVersion must be supplied by the build
 #endif
@@ -57,9 +58,9 @@ Name: "{group}\Uninstall Neuron Tickets Library"; Filename: "{uninstallexe}"
 
 [Run]
 ; The same Japanese registration window the tray menu opens (#373); there is no separate Start menu entry.
-Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "Open the MCP registration window (Codex / Claude)"; Flags: postinstall skipifsilent unchecked nowait; Check: not UpgradedFromLegacy
+Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "MCP の登録ウィンドウを開く（Codex / Claude）"; Flags: postinstall skipifsilent unchecked nowait; Check: not UpgradedFromLegacy
 ; Clients registered as ngr-shared still point at the removed NGR.exe: re-register by default.
-Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "Open the MCP registration window (ngr-shared becomes ntl-shared)"; Flags: postinstall skipifsilent nowait; Check: UpgradedFromLegacy
+Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "MCP の登録ウィンドウを開く（ngr-shared を ntl-shared に置き換え）"; Flags: postinstall skipifsilent nowait; Check: UpgradedFromLegacy
 
 [Code]
 var
@@ -77,7 +78,7 @@ begin
   if WizardSilent and (CompareText(ExpandConstant('{param:ACCEPTVCRUNTIME|}'), 'yes') <> 0) then
   begin
     Log('Silent installation refused: /ACCEPTVCRUNTIME=yes is required.');
-    SuppressibleMsgBox('Unattended installation needs /ACCEPTVCRUNTIME=yes to accept the Microsoft Visual C++ runtime terms. Setup stopped without changes.',
+    SuppressibleMsgBox('無人インストールでは、Microsoft Visual C++ ランタイムの条項に同意するため /ACCEPTVCRUNTIME=yes が必要です。何も変更せずにセットアップを止めました。',
       mbCriticalError, MB_OK, IDOK);
     Result := False;
   end;
