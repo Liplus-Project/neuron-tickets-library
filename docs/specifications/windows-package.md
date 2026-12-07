@@ -15,6 +15,10 @@ Windows x64 の利用者が checkout と開発用 Python を用意せず、共�
 
 AppId は Neuron Graph RAG と同じ値を保ち、旧版を上書きで更新する。`UsePreviousAppDir=no` で導入先を `{localappdata}\Programs\Neuron Tickets Library` に固定し、旧導入先 `{localappdata}\Programs\Neuron Graph RAG` と旧 Start メニュー項目を `[InstallDelete]` で除去する。旧導入先に `NGR.exe` があった場合は、完了画面で MCP クライアントの登録し直しを既定で選ぶ。
 
+更新するとき、セットアップは入れ替える導入先（現在の導入先と旧導入先）から起動している `NTL.exe` / `NGR.exe` をファイル配置の前に自分で終了する（#373）。Claude Code や Codex が MCP 接続として起動した `--shared` の子プロセスは画面を持たず、Restart Manager の自動終了では閉じられないため、`PrepareToInstall` で WMI からプロセスを探して `taskkill /F` で止め、残りがなくなるまで探し直す。トレイと共有 HTTP 本体も同じく止める。次の MCP 接続が両方を起動し直す。インストール前の確認画面には、AI クライアントの接続が何件あるかと、終了することを日本語で示す。接続を止めた場合は、完了画面に「AI クライアントを再起動してください」と日本語で示し、セットアップのログにも記録する。無人セットアップも同じく止めてから入れ替える。
+
+セットアップの標準画面（ようこそ、使用許諾、導入先、準備、完了など）は Inno Setup 公式の `Japanese.isl` で日本語にする。言語は日本語だけで、言語選択の画面は出さない。
+
 ## ビルドと実行境界
 
 通知領域と `NTL.exe` は、Issue #293 で指定された透過 PNG の同じ絵柄を使う。元 PNG はバイトを変更せず `neuron_tickets_library_mcp/assets/ntl.png` に保存し、Windows 用の `ntl.ico` は 16 / 20 / 24 / 32 / 40 / 48 / 64 / 128 / 256 px の透過画像を収める。両資産は wheel と PyInstaller に同梱する。PyInstaller はこの ICO を EXE アイコンにも指定する。トレイは通知領域の小アイコン寸法で ICO を読み込み、ポインター幅の HICON を保持する。共有ハンドルとして読み込まず、通知領域から削除した後に DestroyIcon で解放する。起動途中の失敗時にも解放し、読み込み失敗を既存の診断経路へ渡す。画像ライブラリを実行時依存へ追加しない。

@@ -128,7 +128,9 @@ project 登録もそのまま起動できる。移行期間中、NTL は `NTL_*`
 中央ファイルなしの旧明示 DB 登録では、旧監視入口に対応する一時的な `.ngrdb` marker hard-link を作り、トレイ終了時に消す。
 
 更新の size / SHA-256 検証付き取得は [更新ガイド](windows-verified-updates.md) を参照する。
-全クライアントとトレイを終了して同じ導入先へ更新する。DB、token、cache、モデルを削除しない。
+同じ導入先へ更新する。AI クライアントが動いたままでも、セットアップが共有 NTL の接続とトレイを終了してから入れ替える。
+終了する接続の件数はインストール前の確認画面に出る。更新が終わったら、Claude Code / Codex などの AI クライアントを再起動する。
+DB、token、cache、モデルを削除しない。
 更新時はプログラム領域 `_internal` 直下の `neuron_tickets_library-*.dist-info` だけを除去し、新しい配布 metadata を配置する。他の Python 配布物、ユーザーの `.ntl`、DB、モデル、token、native MCP 設定は削除対象に含めない。旧 metadata を手動で退避する必要はない。
 更新後は `NTL.exe --version` と導入先の `package-manifest.json` の `version` が一致することを確認する。取得物を自動実行しない。
 
