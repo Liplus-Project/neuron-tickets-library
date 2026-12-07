@@ -100,7 +100,7 @@ v0.5.0 で名前を Neuron Graph RAG（NGR）から Neuron Tickets Library（NTL
 
 - データの場所 `~/.ngr` は `~/.ntl` へ一度だけ移ります。共有 MCP（`--shared`）などの起動時に、旧 NGR の client とトレイが止まっていれば自動で移り、動いていれば停止を求めて止まります。`--migrate-home --confirm-stopped` でも移せます。
 - 環境変数は `NTL_*` です。移行期間は `NTL_*` が無いときに旧 `NGR_*` も読みます。
-- MCP サーバー名は `ntl-shared` です。`--configure-clients` は旧 `ngr-shared` の登録をバックアップしてから `ntl-shared` に置き換えます。
+- MCP サーバー名は `ntl-shared` です。Windows ではトレイの「MCP の登録...」（またはインストール完了画面）で開く日本語の登録画面が、旧 `ngr-shared` の登録をバックアップしてから `ntl-shared` に置き換えます。AI からは `NTL.exe --configure-clients --codex --claude-project <DIR>` のように引数で登録できます。
 - チケット ID は `NTL-<n>` です。既存 database の `NGR-<n>` 参照は最初に開いたときに一度だけ書き換わり、移行期間は `NGR-<n>` でも引けます。
 - 契約文字列は `ntl.` / `ntl-` で始まる名前になりました。旧 `ngr.mcp.feedback/v1` と `ngr-judgment-graph/v1`・`/v2` も受け付けます。
 

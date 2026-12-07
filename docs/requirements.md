@@ -111,6 +111,8 @@
 
 99. 製品名は Neuron Tickets Library（NTL）とし（旧名 Neuron Graph RAG、NGR）、旧名で動いていた環境は手作業なしで新しい名前へ移れる。データの場所 `~/.ngr` は `~/.ntl` へ一度だけ移り（共有 MCP などの起動時に自動、旧 NGR の client とトレイが動いている間は移さず停止を求める。`--migrate-home --confirm-stopped` でも移せる）、移動は名前の変更だけで削除もコピーもせず、両側に同じ名前がある場合は両方を残して止まる。環境変数は `NTL_*` を読み、無ければ旧 `NGR_*` を読む。MCP サーバー名は `ntl-shared` で、登録処理は旧 `ngr-shared` をバックアップしてから置き換える。チケット ID は `NTL-<n>` で、既存 database の `NGR-<n>` 参照（本文・つながり・判断記録）は一度だけ書き換え、入力では `NGR-<n>` も受け付ける。契約文字列は `ntl.mcp.feedback/v1`、`ntl-judgment-graph/v1`・`/v2`、`ntl.windows-package/v1` とし、旧 `ngr.` / `ngr-` の文字列も受け付ける。Windows インストーラーは同じ AppId のまま `Programs\Neuron Tickets Library` へ入れ、旧インストール先を片付け、旧登録があれば登録し直しを既定で勧める。コマンドは `neuron-tickets-library` / `neuron-tickets-library-mcp` と短い別名 `ntlib` / `ntlib-mcp` で、単独の `ntl` / `ngr` コマンドは置かない。記録された実測の証拠とコーパスのキー（`docs/experiments/`、`tests/evidence/`、`tests/fixtures/`、判断の namespace `neuron-graph-rag:`）は書き換えない。確認方法は `tests/test_rename_transition.py`、`tests/test_runtime_wheel.py`、`tests/test_windows_package_artifacts.py`、Windows package workflow の smoke test。
 
+100. Windows の MCP 登録は NTL に統合し、設定だけを持つ別アプリやスタートメニュー項目を置かない（#373）。人はトレイの「MCP の登録...」またはインストール完了画面から同じ日本語の画面を開き、登録する AI（Codex、Claude Code のユーザー全体、Claude Desktop、Claude Code のプロジェクトとそのフォルダ）を一つの画面で選んで確定し、結果と失敗の理由を日本語で見られる。AI は `NTL.exe --configure-clients` の引数で、質問なしに同じ登録ができ、失敗は終了コードで分かる。登録は他の MCP サーバーと設定を残し、既存の `ntl-shared` と旧 `ngr-shared` を退避してから置き換える（Codex も Claude と同じく旧エントリを消す）。旧 NGR のプロセスが残っていて移行が止まるときは、どのプロセスかを示す。無人セットアップが `/ACCEPTVCRUNTIME=yes` なしで止まるときは理由を示す。確認方法は `tests/test_native_registration.py`（登録画面の PowerShell 構文検査を含む）、`tests/test_rename_transition.py`、`tests/test_shared_home.py`。画面の見た目と実機の登録完了は v0.5.1 のリリース候補で確かめる。
+
 ## 4. Constraints
 
 - GNN 学習、自動正誤判定、分散実行、GitHub 専用 UI は対象外とする。

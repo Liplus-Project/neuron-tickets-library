@@ -30,13 +30,20 @@ SQLite backup API で整合性確認済みの退避と新 DB を非上書きで�
 設定保存失敗は旧 DB、退避、新 DB と再開記録を保持し、同じコマンドで再試行する。
 未記録の移行先競合やコピー後の DB 変更は拒否する。明示 DB は自動移行しない。
 
-Windows 設定コマンドは Codex 共通、Claude Code user scope、Claude Desktop、
-従来の Claude Code project scope を個別に選べる。
-各 native 登録には実行ファイルと `--shared` の入口だけを置く。
-他サーバーを保持し、同名登録の置換は安全な要約と明示選択、`.ntl/backups` の退避を伴う。
-CLI の出力と登録済み引数・秘密値を表示しない。
+Windows の MCP 登録（#373）は NTL に統合し、別アプリを置かない。
+人向けの入口は日本語の登録画面で、トレイの「MCP の登録...」とインストーラーの完了画面が同じ画面
+（`NTL.exe --configure-clients` を引数なしで起動）を開く。スタートメニューの登録項目は置かず、v0.5.0 の項目はセットアップが消す。
+画面は Codex 共通、Claude Code user scope、Claude Desktop、Claude Code project scope（フォルダ選択）を
+一つの画面で選んで確定し、各 AI の登録結果（成功、失敗と理由）を示す。黒いコンソールの y/N の質問は使わない。
+AI とスクリプト向けの入口は同じコマンドの引数（`--codex`、`--claude-user`、`--claude-desktop`、
+`--claude-project <DIR>`、`--status`）で、確認の質問を出さず、失敗があれば終了コード 1 を返す。
+各 native 登録には実行ファイルと `--shared` の入口だけを置き、設定ファイルを直接書く（Codex CLI・Claude CLI に依存しない）。
+他サーバーと他の設定を保持し、既存の `ntl-shared` と旧名 `ngr-shared` は `.ntl/backups/clients` に退避してから置き換える。
+Codex では旧 `ngr-shared` のテーブル（下位テーブルを含む）も消す。書き換え後の内容を検証し、
+他サーバー・他設定が変わる場合や自動で書き換えられない形の場合は書かずに理由を示す。
+登録済み引数と秘密値は表示しない。
 Claude Desktop は公式の `%APPDATA%/Claude` と実在する Store パッケージの
-`LocalCache/Roaming/Claude` を調べ、複数候補・候補なしの場合は利用者に選択を求める。
+`LocalCache/Roaming/Claude` を調べ、見つかった設定すべてに登録する。
 
 ## 旧名 NGR からの移行（#361）
 
@@ -45,6 +52,7 @@ Claude Desktop は公式の `%APPDATA%/Claude` と実在する Store パッケ�
 明示 DB（`--database`、`NTL_DATABASE`、旧 `NGR_DATABASE`）の起動は移さない。
 `--configure-clients` は設定を書く前に移す。`--migrate-home --confirm-stopped` も同じ移動を行う。
 旧 NGR の本体・トレイ・プロキシ（`NGR.exe`、`neuron_graph_rag_mcp`）が動いている間は移さず、停止を求めて起動を止める。
+止めるときは、残っているプロセスを実行ファイル名と PID で示す（コマンドラインは秘密値を含みうるので示さない）。`--migrate-home` の失敗も理由を表示する。
 NTL のプロセスは `~/.ngr` を開かないので、移動を止めない。
 移動は `~/.ngr` の各項目を `~/.ntl` へ名前の変更で移すだけで、削除もコピーもしない。
 途中で止まっても次の起動で残りを移す。記録は `~/.ntl/legacy-home-migration.json`。

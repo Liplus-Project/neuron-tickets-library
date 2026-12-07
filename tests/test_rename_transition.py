@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import importlib.util
-import io
 import json
 import sqlite3
 import sys
@@ -72,7 +70,7 @@ class LegacyHomeMigrationTest(unittest.TestCase):
         }), encoding="utf-8")
 
     def _stopped(self):
-        return patch.object(home_migration, "_runtime_processes", return_value=False)
+        return patch.object(home_migration, "_runtime_processes", return_value=[])
 
     def test_moves_once_rewrites_absolute_paths_and_keeps_data(self) -> None:
         original = (self.legacy / "config.json").read_bytes()
@@ -94,8 +92,8 @@ class LegacyHomeMigrationTest(unittest.TestCase):
             self.assertIsNone(home_migration.migrate_legacy_home(self.home))
 
     def test_running_legacy_process_blocks_without_moving(self) -> None:
-        with patch.object(home_migration, "_runtime_processes", return_value=True):
-            with self.assertRaisesRegex(ValueError, "exit every NGR client"):
+        with patch.object(home_migration, "_runtime_processes", return_value=["NGR.exe (PID 4321)"]):
+            with self.assertRaisesRegex(ValueError, r"exit every NGR client.*running: NGR\.exe \(PID 4321\)"):
                 home_migration.migrate_legacy_home(self.home)
         self.assertTrue((self.legacy / "db/knowledge.db").is_file())
         self.assertFalse((ntl_home(self.home) / "db").exists())
@@ -244,14 +242,12 @@ class LegacyRegistrationTest(unittest.TestCase):
             path = root / "desktop.json"
             path.write_text(json.dumps({"mcpServers": {"ngr-shared": {"command": "C:/old/NGR.exe"},
                                                        "other": {"command": "kept"}}}), encoding="utf-8")
-            output = io.StringIO()
-            with patch.object(native_registration, "ntl_home", return_value=root / ".ntl"), \
-                    patch("builtins.input", return_value="y"), contextlib.redirect_stdout(output):
-                native_registration.register_json("desktop", path)
+            with patch.object(native_registration, "ntl_home", return_value=root / ".ntl"):
+                note = native_registration.register_json("claude-desktop", path)
             servers = json.loads(path.read_text(encoding="utf-8"))["mcpServers"]
             self.assertEqual(servers, {"other": {"command": "kept"},
                                        "ntl-shared": {"command": sys.executable, "args": ["--shared"]}})
-            self.assertIn("ngr-shared", output.getvalue())
+            self.assertIn("ngr-shared", note)
             backup = next((root / ".ntl/backups/clients").iterdir())
             self.assertIn("ngr-shared", backup.read_text(encoding="utf-8"))
 

@@ -30,7 +30,7 @@ Codex の `[mcp_servers.ntl-shared]` に `env_vars = ["NTL_MCP_HTTP_BEARER_TOKEN
 
 Windows での接続時起動には、OS 標準の Windows PowerShell と WMI が使用できる環境が必要。クライアントが stdio プロキシを強制終了しても共有サービスを残すために使う。起動できない場合は Windows PowerShell と WMI の利用可否を確認する。
 
-Windows では初回接続で NTL のトレイアイコンも一つ起動する。通知領域のアイコンをクリックすると、`Running`（稼働中）、`Stopped`（停止中）、`Unavailable`（本体に接続不可）が表示される。`Stop and release GPU` は共有本体を終了して DB と CUDA retriever を閉じる。停止中の MCP 再接続は「トレイで Resume を選ぶ」というエラーで失敗し、本体は起動しない。`Resume` を選ぶと本体を再起動するので、停止前から接続していた AI は接続し直す。`Exit` は本体とトレイを終了し、次の MCP 接続時には自動起動できる状態に戻す。ログイン時の自動起動、Windows Service 登録、管理者権限は不要。
+Windows では初回接続で NTL のトレイアイコンも一つ起動する。通知領域のアイコンをクリックすると、`Running`（稼働中）、`Stopped`（停止中）、`Unavailable`（本体に接続不可）が表示される。`Stop and release GPU` は共有本体を終了して DB と CUDA retriever を閉じる。停止中の MCP 再接続は「トレイで Resume を選ぶ」というエラーで失敗し、本体は起動しない。`Resume` を選ぶと本体を再起動するので、停止前から接続していた AI は接続し直す。`Exit` は本体とトレイを終了し、次の MCP 接続時には自動起動できる状態に戻す。`MCP の登録...` は Codex と Claude に `ntl-shared` を登録する日本語の画面を開く（[Windows 導入ガイド](windows-installation.md)）。ログイン時の自動起動、Windows Service 登録、管理者権限は不要。
 
 ```powershell
 C:\path\to\python.exe -m neuron_tickets_library_mcp --stop
