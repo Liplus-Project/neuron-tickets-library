@@ -40,6 +40,10 @@ RestartApplications=no
 DisableProgramGroupPage=yes
 LicenseFile={#BundleDir}\licenses\Setup-LICENSE.txt
 
+[Languages]
+; The official Japanese translation shipped with Inno Setup puts the standard wizard pages in Japanese (#373).
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal\neuron_tickets_library-*.dist-info"
 ; The legacy install (NGR.exe) is superseded by this one; CloseApplications offers
@@ -65,6 +69,123 @@ Filename: "{app}\NTL.exe"; Parameters: "--configure-clients"; Description: "MCP 
 [Code]
 var
   LegacyInstallFound: Boolean;
+  StoppedSharedConnections: Boolean;
+  StoppedRunningProcesses: Boolean;
+
+function IsInstalledProcess(const Path: String): Boolean;
+var
+  Dir: String;
+begin
+  Dir := ExtractFileDir(Path);
+  Result := (CompareText(Dir, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) = 0) or
+    (CompareText(Dir, RemoveBackslashUnlessRoot(ExpandConstant('{#LegacyAppDir}'))) = 0);
+end;
+
+// Counts NTL.exe / NGR.exe processes started from the directories this setup replaces,
+// and stops them when Stop is set. The MCP stdio children (--shared) that Claude Code and
+// Codex start have no window, so the Restart Manager cannot close them (#373).
+function ScanInstalledProcesses(Stop: Boolean; var Shared, Other: Integer): Boolean;
+var
+  Locator, Service, Items, Item: Variant;
+  I, Pid, Code: Integer;
+  Path, CommandLine: String;
+begin
+  Result := True;
+  Shared := 0;
+  Other := 0;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Items := Service.ExecQuery('SELECT ProcessId, ExecutablePath, CommandLine FROM Win32_Process WHERE Name = ''NTL.exe'' OR Name = ''NGR.exe''');
+    for I := 0 to Items.Count - 1 do
+    begin
+      Item := Items.ItemIndex(I);
+      if VarIsNull(Item.ExecutablePath) then
+        Continue;
+      Path := Item.ExecutablePath;
+      if not IsInstalledProcess(Path) then
+        Continue;
+      CommandLine := '';
+      if not VarIsNull(Item.CommandLine) then
+        CommandLine := Item.CommandLine;
+      if Pos('--shared', Lowercase(CommandLine)) > 0 then
+        Shared := Shared + 1
+      else
+        Other := Other + 1;
+      if Stop then
+      begin
+        Pid := Item.ProcessId;
+        Log(Format('Stopping PID %d: %s', [Pid, CommandLine]));
+        Exec(ExpandConstant('{sys}\taskkill.exe'), Format('/F /PID %d', [Pid]), '', SW_HIDE,
+          ewWaitUntilTerminated, Code);
+      end;
+    end;
+  except
+    Log('NTL process scan failed: ' + GetExceptionMessage);
+    Result := False;
+  end;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  Shared, Other: Integer;
+begin
+  Result := '';
+  if MemoDirInfo <> '' then
+    Result := Result + MemoDirInfo + NewLine + NewLine;
+  if MemoGroupInfo <> '' then
+    Result := Result + MemoGroupInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then
+    Result := Result + MemoTasksInfo + NewLine + NewLine;
+  if ScanInstalledProcesses(False, Shared, Other) then
+  begin
+    if Shared > 0 then
+      Result := Result + '実行中の NTL:' + NewLine + Space +
+        Format('AI クライアント（Claude Code / Codex など）が共有 NTL に %d 件つながっています。', [Shared]) + NewLine + Space +
+        'ファイルを入れ替えるため、インストール時にこの接続と NTL を終了します。' + NewLine + Space +
+        'インストールが終わったら、AI クライアントを再起動してください。' + NewLine
+    else if Other > 0 then
+      Result := Result + '実行中の NTL:' + NewLine + Space +
+        'ファイルを入れ替えるため、インストール時に NTL（トレイと共有サーバー）を終了します。' + NewLine + Space +
+        'AI クライアントが次に接続したときに、自動で起動し直します。' + NewLine;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Round, Shared, Other: Integer;
+begin
+  Result := '';
+  // A stopped process can still be listed while it exits; scan again until none remains.
+  for Round := 1 to 20 do
+  begin
+    if not ScanInstalledProcesses(True, Shared, Other) then
+      Break;
+    if Shared + Other = 0 then
+      Break;
+    if Shared > 0 then
+      StoppedSharedConnections := True;
+    StoppedRunningProcesses := True;
+    Sleep(500);
+  end;
+  if StoppedSharedConnections then
+    Log('Stopped NTL MCP connections of AI clients; they need a restart.');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Delta: Integer;
+begin
+  if (CurPageID = wpFinished) and StoppedSharedConnections then
+  begin
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+      '入れ替えのため、AI クライアント（Claude Code / Codex など）と共有 NTL の接続を終了しました。' +
+      'AI クライアントを再起動してください。';
+    Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+    WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
+  end;
+end;
 
 function UpgradedFromLegacy(): Boolean;
 begin

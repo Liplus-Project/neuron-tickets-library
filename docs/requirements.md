@@ -113,6 +113,8 @@
 
 100. Windows の MCP 登録は NTL に統合し、設定だけを持つ別アプリやスタートメニュー項目を置かない（#373）。人はトレイの「MCP の登録...」またはインストール完了画面から同じ日本語の画面を開き、登録する AI（Codex、Claude Code のユーザー全体、Claude Desktop、Claude Code のプロジェクトとそのフォルダ）を一つの画面で選んで確定し、結果と失敗の理由を日本語で見られる。AI は `NTL.exe --configure-clients` の引数で、質問なしに同じ登録ができ、失敗は終了コードで分かる。登録は他の MCP サーバーと設定を残し、既存の `ntl-shared` と旧 `ngr-shared` を退避してから置き換える（Codex も Claude と同じく旧エントリを消す）。旧 NGR のプロセスが残っていて移行が止まるときは、どのプロセスかを示す。無人セットアップが `/ACCEPTVCRUNTIME=yes` なしで止まるときは理由を示す。確認方法は `tests/test_native_registration.py`（登録画面の PowerShell 構文検査を含む）、`tests/test_rename_transition.py`、`tests/test_shared_home.py`。画面の見た目と実機の登録完了は v0.5.1 のリリース候補で確かめる。
 
+101. Windows のセットアップは、AI クライアント（Claude Code、Codex）が共有 NTL に接続したまま（`NTL.exe --shared` の子プロセスが動いたまま）でも、止まらずに上書き更新を終える（#373）。入れ替える導入先から起動している NTL のプロセスはセットアップ自身が終了し、終了する接続があることをインストール前の確認画面で、AI クライアントの再起動が必要なことを完了画面で、日本語で示す。セットアップの標準画面は日本語で表示する。ユーザーのデータは変えない。確認方法は Windows package workflow の smoke test（`--shared` の子プロセスを動かしたまま無人更新し、更新の成功、子プロセスと共有サービスの終了、データの不変を確かめる）。確認画面と完了画面の表示、3 席が動いている PC での更新は v0.5.1 のリリース候補の実機で確かめる。
+
 ## 4. Constraints
 
 - GNN 学習、自動正誤判定、分散実行、GitHub 専用 UI は対象外とする。

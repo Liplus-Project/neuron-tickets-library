@@ -318,12 +318,50 @@ def main() -> None:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
             user_files = [database, config_dir / "config.json", data / "model-sentinel", *sentinels]
-            user_bytes = {path: path.read_bytes() for path in user_files}
-            unrelated_bytes = {path: path.read_bytes() for path in unrelated_files}
-            update_result = subprocess.run([str(setup), "/VERYSILENT", "/ACCEPTVCRUNTIME=yes", "/SUPPRESSMSGBOXES",
-                                            "/NORESTART", f"/DIR={install}"],
-                                           capture_output=True, text=True, timeout=180)
-            assert update_result.returncode == 0, f"Update failed: {update_result.returncode}"
+            # An AI client keeps its windowless --shared child running during the update (#373):
+            # the Restart Manager cannot close it, so setup must stop it itself and finish.
+            client_child = subprocess.Popen([str(exe), "--shared"],
+                                            env=package_env, stdin=subprocess.PIPE,
+                                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                            text=True, encoding="utf-8")
+            try:
+                assert client_child.stdin and client_child.stdout
+                child_responses: queue.Queue[str] = queue.Queue()
+                threading.Thread(target=lambda: [child_responses.put(line) for line in client_child.stdout],
+                                 daemon=True).start()
+                client_child.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1,
+                                                     "method": "initialize", "params": {
+                                                         "protocolVersion": "2025-06-18", "capabilities": {},
+                                                         "clientInfo": {"name": "package-smoke", "version": "1"}}}) + "\n")
+                client_child.stdin.flush()
+                assert json.loads(child_responses.get(timeout=90))["id"] == 1
+                assert _request(port, token)["service"] == "neuron-tickets-library-shared-local-mcp/v1"
+                # Captured with the service idle: stopping it must not change user data either.
+                user_bytes = {path: path.read_bytes() for path in user_files}
+                unrelated_bytes = {path: path.read_bytes() for path in unrelated_files}
+                update_log = root / "update-setup.log"
+                update_started = time.monotonic()
+                update_result = subprocess.run([str(setup), "/VERYSILENT", "/ACCEPTVCRUNTIME=yes", "/SUPPRESSMSGBOXES",
+                                                "/NORESTART", f"/DIR={install}", f"/LOG={update_log}"],
+                                               capture_output=True, text=True, timeout=180)
+                print(f"UPDATE_WITH_CLIENT_SECONDS={time.monotonic() - update_started:.2f}", flush=True)
+                assert update_result.returncode == 0, f"Update failed: {update_result.returncode}"
+                client_child.wait(timeout=30)
+                log_bytes = update_log.read_bytes()
+                setup_log = log_bytes.decode("utf-16" if log_bytes[:2] == b"\xff\xfe" else "utf-8-sig",
+                                             errors="replace")
+                assert "Stopped NTL MCP connections of AI clients" in setup_log, setup_log[-4000:]
+                try:
+                    _request(port, token)
+                except (OSError, AssertionError):
+                    pass
+                else:
+                    raise AssertionError("update left the old shared service running")
+            finally:
+                if client_child.poll() is None:
+                    client_child.kill()
+                client_child.communicate(timeout=10)
+            print("UPDATE_WITH_RUNNING_CLIENT=verified", flush=True)
             assert _assert_installed_version(exe, package_env, version) == manifest
             for path, content in (user_bytes | unrelated_bytes).items():
                 assert path.read_bytes() == content, f"Update changed {path}"
