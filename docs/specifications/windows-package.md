@@ -9,7 +9,7 @@ Windows x64 の利用者が checkout と開発用 Python を用意せず、共�
 - `NTL-<version>-windows-x64-cpu-setup.exe` と `NTL-<version>-windows-x64-cuda-setup.exe`。`version` は `packaging/windows/release-version.txt` から読み取り、隔離した配布用 source の package metadata に反映する。ハッシュ登録済みの原本 `pyproject.toml` は変更しない。各 EXE に `*.exe.sha256` を添える。ハッシュ行は SHA-256 とファイル名を記す。
 - 配布出力 `package-manifest.json` は `schema: ntl.windows-package/v1`, `version`, `flavor`, `setup_file`, `sha256`, `size`（bytes）、`bundle_size_bytes`（onedir の総 bytes）を持つ。配布許諾のゲートを通過した場合だけ CI artifact として upload する。インストール先の `NTL.exe` と同じディレクトリには `schema`, `version`, `flavor` を持つ manifest を置く。セットアップ自身の digest をセットアップ内 manifest に含める循環はしない。
 - 名前の変更（#361）後のセットアップは新名 `NTL-<version>-windows-x64-<flavor>-setup.exe` だけを出力し、旧名 `NGR-...` の複製は作らない（旧 NGR 版の更新機能は新しいリポジトリの URL を拒否するため、複製は効果がない。#370）。
-- `NTL.exe --version` と MCP 初期化時の server version は、実行形式に含めた配布 metadata の version を表示する。公開 GitHub Release への asset 添付と Latest の変更はこの workflow の範囲外。
+- `NTL.exe --version` と MCP 初期化時の server version は、実行形式に含めた配布 metadata の version を表示する。公開 GitHub Release の作成・asset 添付・Latest の変更はこの workflow では行わず、[公開](#公開) の手で始める公開 workflow だけが行う。
 
 同じ導入先への更新では、インストーラーが所有する `{app}\_internal\neuron_tickets_library-*.dist-info` だけを `[InstallDelete]` でファイル配置前に除去する。現在版の metadata も含めて除去し、続く `[Files]` で新しい bundle の metadata を配置する。他 distribution の metadata、runtime、ユーザー DB、`.ntl`、モデル、token、native client 設定は削除対象に含めない。`_internal` 全体や `*.dist-info` 全般へ削除範囲を広げない。
 
@@ -53,4 +53,29 @@ CPU/CUDA 両方の package smoke は、クリーン導入の検査後に有効�
 
 PR と main の両方で CPU / CUDA を別 job でビルドし、インストールした `NTL.exe` に Python のない PATH を渡して version、中央 JSON の port・既定 `.ntl/db`、引数なしの初回 stdio MCP 接続、共有 identity、tool 一覧、トレイ状態、停止・再開、アンインストール後の DB 残存を検査する。CUDA 版では固定 Transformers 版のモデルモジュール一覧と EXE の収録内容も照合する。GPU を持たない runner では CUDA wheel の同梱と起動入口・モジュール収録まで確認し、実機 NVIDIA GPU の推論成功は検証範囲に含まれない。
 
-同じ smoke test は、インストール先の全ライセンス文書の存在・ハッシュ・非空本文、NumPy OpenBLAS DLL と wheel RECORD 由来の digest、Community の VC\Redist 由来の 4 DLL の実 digest、主要 runtime 配布物の掲載、CPU/CUDA の区別、モデル weight の非同梱を検査する。CPU shortlist と CUDA shortlist の既存 unit test も NumPy 1.26.4 を導入した環境で実行する。GitHub の Windows runner 自体には VC runtime があるため、CI の起動成功だけで runtime 未導入の Windows 上での起動は証明できない。同梱 4 DLL の出自・digest と最終バンドルは監査するが、完全に runtime のない Windows 実機での導入検証はこの CI の範囲外である。通常の PR と `main` push は EXE をビルド・テストするだけで Actions artifact に upload しない。公開を承認された版は、`main` の `workflow_dispatch` を `publish_artifacts=true` として明示実行した場合に限り、CPU/CUDA の各成功 job が Actions artifact を upload する。入力の既定値は `false` とし、他の ref での手動実行は package job 自体を行わない。続く検証 job は同一 run の両 artifact を取得し、`release-version.txt`、両 manifest、EXE の実 SHA-256・size、`.sha256` を照合する。両 job と検証 job が成功した run の成果物だけを公開 GitHub Release への asset 添付候補とする。asset 添付は別の確認手順で行う。
+同じ smoke test は、インストール先の全ライセンス文書の存在・ハッシュ・非空本文、NumPy OpenBLAS DLL と wheel RECORD 由来の digest、Community の VC\Redist 由来の 4 DLL の実 digest、主要 runtime 配布物の掲載、CPU/CUDA の区別、モデル weight の非同梱を検査する。CPU shortlist と CUDA shortlist の既存 unit test も NumPy 1.26.4 を導入した環境で実行する。GitHub の Windows runner 自体には VC runtime があるため、CI の起動成功だけで runtime 未導入の Windows 上での起動は証明できない。同梱 4 DLL の出自・digest と最終バンドルは監査するが、完全に runtime のない Windows 実機での導入検証はこの CI の範囲外である。通常の PR と `main` push は EXE をビルド・テストするだけで Actions artifact に upload しない。公開を承認された版は、`main` の `workflow_dispatch` を `publish_artifacts=true` として明示実行した場合に限り、CPU/CUDA の各成功 job が Actions artifact を upload する。入力の既定値は `false` とし、他の ref での手動実行は package job 自体を行わない。続く検証 job は同一 run の両 artifact を取得し、`release-version.txt`、両 manifest、EXE の実 SHA-256・size、`.sha256` を照合する。両 job と検証 job が成功した run の成果物だけを公開 GitHub Release への asset 添付候補とする。添付は [公開](#公開) の手順で、この成果物を作り直さずに行う。
+
+## 公開
+
+公開 GitHub Release は、実機の受入確認で確かめたインストーラーそのものを配る。公開のときにビルドし直さない。手でリリースを作らず、asset も手で添付しない。
+
+受入の記録は、このリポジトリの `acceptance` ラベルの issue に置く。issue 本文は現在の候補を `candidate: <40 桁のコミット SHA>` の一行で示す。候補に合格した結果のコメントは、それぞれ行頭に次の行を持つ。
+
+```
+commit: <40 桁のコミット SHA>
+cpu: <NTL-<version>-windows-x64-cpu-setup.exe の SHA-256>
+cuda: <NTL-<version>-windows-x64-cuda-setup.exe の SHA-256>
+verdict: passed
+```
+
+成果物のキーは `cpu` と `cuda` の二つ。値は実機で確かめたインストーラーの SHA-256（64 桁の 16 進数。`sha256:` の前置きは任意）。
+
+公開は `.github/workflows/release.yml` を `main` で手で始めて行う。入力は受入の合格コメント（URL または id）だけで、候補のコミット、ハッシュ、版を入力として受け取らない。実体は [`packaging/windows/release_verified.py`](../../packaging/windows/release_verified.py)。次の順に照らし、一つでも合わない・見つからない・期限切れなら何も公開しない。
+
+1. コメントがこのリポジトリの `acceptance` issue にあり、owner / member / collaborator が書き、上の行がそれぞれちょうど一つあり、`verdict: passed` で、`commit` が issue 本文の現在の候補と同じであること。
+2. そのコミットの `packaging/windows/release-version.txt` から版を読み、タグを `v<version>` とする。そのタグも、そのタグの Release（draft を含む）もまだ無いこと。
+3. そのコミットで `main` の `workflow_dispatch`（`publish_artifacts=true`）として成功した `windows-package.yml` の run のうち、`ntl-windows-cpu` と `ntl-windows-cuda` の両 artifact を持つ最も新しいものを取る。artifact の保存期間（90 日）が過ぎていれば止める。
+4. 両 artifact を取得し、検証 job と同じ照合（`release-version.txt` の版、両 manifest、EXE の実 SHA-256・size、`.sha256`）を行ってから、各 EXE の SHA-256 を受入の記録の `cpu` / `cuda` と照らす。
+5. 候補のコミットに新しいタグを付けた draft Release を作り、両 EXE と各 `.sha256` の 4 ファイルを添付する。添付後の asset の digest が記録と同じことを確かめてから公開し、Latest にする。途中で止まった場合は、この run が作った draft を削除する。
+
+コード署名（#268）が入るまでは、照らして出す一式はインストーラーと `.sha256` である。署名は候補のコミットの CI で実機確認の前に付け、署名ファイルも同じ道で照らしてから添付する。署名鍵を使うジョブは `main` 上の候補に絞る。

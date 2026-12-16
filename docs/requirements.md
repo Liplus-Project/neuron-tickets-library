@@ -114,6 +114,7 @@
 100. Windows の MCP 登録は NTL に統合し、設定だけを持つ別アプリやスタートメニュー項目を置かない（#373）。人はトレイの「MCP の登録...」またはインストール完了画面から同じ日本語の画面を開き、登録する AI（Codex、Claude Code のユーザー全体、Claude Desktop、Claude Code のプロジェクトとそのフォルダ）を一つの画面で選んで確定し、結果と失敗の理由を日本語で見られる。AI は `NTL.exe --configure-clients` の引数で、質問なしに同じ登録ができ、失敗は終了コードで分かる。登録は他の MCP サーバーと設定を残し、既存の `ntl-shared` と旧 `ngr-shared` を退避してから置き換える（Codex も Claude と同じく旧エントリを消す）。旧 NGR のプロセスが残っていて移行が止まるときは、どのプロセスかを示す。無人セットアップが `/ACCEPTVCRUNTIME=yes` なしで止まるときは理由を示す。確認方法は `tests/test_native_registration.py`（登録画面の PowerShell 構文検査を含む）、`tests/test_rename_transition.py`、`tests/test_shared_home.py`。画面の見た目と実機の登録完了は v0.5.1 のリリース候補で確かめる。
 
 101. Windows のセットアップは、AI クライアント（Claude Code、Codex）が共有 NTL に接続したまま（`NTL.exe --shared` の子プロセスが動いたまま）でも、止まらずに上書き更新を終える（#373）。入れ替える導入先から起動している NTL のプロセスはセットアップ自身が終了し、終了する接続があることをインストール前の確認画面で、AI クライアントの再起動が必要なことを完了画面で、日本語で示す。セットアップの標準画面は日本語で表示する。ユーザーのデータは変えない。確認方法は Windows package workflow の smoke test（`--shared` の子プロセスを動かしたまま無人更新し、更新の成功、子プロセスと共有サービスの終了、データの不変を確かめる）。確認画面と完了画面の表示、3 席が動いている PC での更新は v0.5.1 のリリース候補の実機で確かめる。
+102. 公開 GitHub Release は、実機の受入確認で確かめた Windows インストーラーそのものを配り、公開のときにビルドし直さない（#381）。公開は手で始める `.github/workflows/release.yml` 一本で行い、入力は受入の合格コメントだけとする。そのコメントの候補コミットと `cpu` / `cuda` の SHA-256 を、そのコミットの `publish_artifacts=true` の Windows package run の成果物と照らし、合わない・見つからない・期限切れなら何も公開しない。詳細は `docs/specifications/windows-package.md` の「公開」。確認方法は `tests/test_release_verified.py`。
 
 ## 4. Constraints
 
