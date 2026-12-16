@@ -1,0 +1,48 @@
+name: Release - verified publish
+
+# Started by hand (gh workflow run) after the human go-sign on release create.
+# Builds nothing: publishes the CPU and CUDA installers that the main
+# workflow_dispatch run of windows-package.yml (publish_artifacts=true) kept for
+# the candidate commit, after matching them against the SHA-256 in the
+# acceptance result comment. See docs/specifications/windows-package.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      acceptance_record:
+        description: Acceptance result comment on the acceptance issue (URL or id)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  issues: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Match the kept installers against the acceptance record, attach them and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACCEPTANCE_RECORD: ${{ inputs.acceptance_record }}
+        run: python packaging/windows/release_verified.py
+      # The script deletes its own draft on failure; this catches a run that was
+      # cancelled or killed between creating the draft and publishing it.
+      - name: Delete a draft this run left
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python packaging/windows/release_verified.py cleanup

@@ -9,11 +9,16 @@ import sys
 from pathlib import Path
 
 
-def verify(root: Path, version_file: Path) -> None:
-    version = version_file.read_text(encoding="utf-8").strip()
+def verify(root: Path, version_file: Path) -> dict[str, str]:
+    return verify_version(root, version_file.read_text(encoding="utf-8").strip())
+
+
+def verify_version(root: Path, version: str) -> dict[str, str]:
+    """Check both flavor directories and return each installer's SHA-256."""
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("invalid release version")
     flavors = {"cpu", "cuda"}
+    digests: dict[str, str] = {}
     expected_directories = {f"ntl-windows-{flavor}" for flavor in flavors}
     actual_directories = {path.name for path in root.iterdir() if path.is_dir()}
     if actual_directories != expected_directories:
@@ -34,7 +39,9 @@ def verify(root: Path, version_file: Path) -> None:
         sidecar = (directory / f"{name}.sha256").read_text(encoding="ascii").strip()
         if sidecar != f"{digest} *{name}":
             raise ValueError(f"SHA-256 sidecar mismatch: {flavor}")
+        digests[flavor] = digest
         print(f"VERIFIED_{flavor.upper()}={name} sha256:{digest}")
+    return digests
 
 
 if __name__ == "__main__":
