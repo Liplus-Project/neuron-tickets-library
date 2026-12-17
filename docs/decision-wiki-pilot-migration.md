@@ -16,7 +16,7 @@ Run from the repository root with clean, independently acquired Wiki clones and 
 python tools/import_decision_wikis.py `
   --liplus-wiki C:\path\to\liplus-language.wiki `
   --ntl-wiki C:\path\to\neuron-tickets-library.wiki `
-  --ntl-index C:\path\to\neuron-tickets-library\docs\Decision-Structure.md `
+  --ntl-index C:\path\to\neuron-tickets-library\docs\records\Decision-Structure.md `
   --database C:\path\to\pilot\decisions.sqlite `
   --export C:\path\to\pilot\decisions.export.json `
   --backup C:\path\to\pilot\decisions.backup.sqlite `

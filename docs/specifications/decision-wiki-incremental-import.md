@@ -42,7 +42,7 @@ store の relation type registry で active な type だけを取り込む。ラ
 python tools/import_decision_wikis_incremental.py `
   --liplus-wiki C:\path\to\liplus-language.wiki `
   --ntl-wiki C:\path\to\neuron-tickets-library.wiki `
-  --ntl-index C:\path\to\neuron-tickets-library\docs\Decision-Structure.md `
+  --ntl-index C:\path\to\neuron-tickets-library\docs\records\Decision-Structure.md `
   --database $HOME\.ntl\db\knowledge.db
 ```
 

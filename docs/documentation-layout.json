@@ -1,13 +1,13 @@
 {
   "existing_files": 18,
-  "moved": 2,
-  "retained": 16,
+  "moved": 3,
+  "retained": 15,
   "direct_hash_registered": 0,
   "documents": [
     {
       "original": "docs/Decision-Structure.md",
-      "current": "docs/Decision-Structure.md",
-      "retained": true,
+      "current": "docs/records/Decision-Structure.md",
+      "retained": false,
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
@@ -44,7 +44,6 @@
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
-        "docs/Decision-Structure.md",
         "docs/requirements.md"
       ]
     },
@@ -173,7 +172,6 @@
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
-        "docs/Decision-Structure.md",
         "docs/Home.md",
         "docs/_Footer.md",
         "docs/outcome-driven-feedback-deactivation.md"

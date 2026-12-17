@@ -55,4 +55,4 @@ synthetic regression は quorum `3` の 1 / 2 / 3 / 4 evidence 境界、同一 t
 
 - [Sibling relation feedback normalization](sibling-relation-feedback-normalization.md)
 - [Optional MCP feedback interface](optional-mcp-interface.md)
-- [Decision Structure](Decision-Structure.md)
+- [Decision Structure](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/Decision-Structure.md)

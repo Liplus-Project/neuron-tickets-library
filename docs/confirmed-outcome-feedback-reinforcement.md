@@ -108,7 +108,7 @@ soft-start も同じ adoption boundary に従う。既存 #89 / PR #99 とその
 
 - [Evidence-gated local feedback reinforcement](evidence-gated-local-feedback-reinforcement.md)
 - [Optional MCP feedback interface](optional-mcp-interface.md)
-- [Decision Structure](Decision-Structure.md)
+- [Decision Structure](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/Decision-Structure.md)
 - [Issue #81](https://github.com/Liplus-Project/neuron-tickets-library/issues/81)
 - [Issue #100](https://github.com/Liplus-Project/neuron-tickets-library/issues/100)
 - [Soft-start feedback reinforcement decision](https://github.com/Liplus-Project/neuron-tickets-library/wiki/soft-start-feedback-reinforcement)

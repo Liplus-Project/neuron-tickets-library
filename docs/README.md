@@ -18,4 +18,4 @@
 
 ## Wiki
 
-Home.md、_Footer.md、Decision-Structure.mdは元パスを維持しています。既存のHome.mdからのmain上のリンク先も維持しています。この索引はGitHubリポジトリ向けで、Wiki-onlyのページや同期設定は変更していません。
+Home.md、_Footer.mdは元パスを維持しています。Decision-Structure.mdはdocs/records/へ移し、docs/wiki/pages.tsvの対応でWikiページ名Decision-Structureを維持しています。既存のHome.mdからのmain上のリンク先も維持しています。この索引はGitHubリポジトリ向けで、Wiki-onlyのページや同期設定は変更していません。
