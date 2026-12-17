@@ -1341,6 +1341,53 @@ class MCPSharedProxyTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(_entry_command("--tray-controller"),
                              [sys.executable, "-m", "neuron_tickets_library_mcp.tray_controller"])
 
+    async def test_proxy_stdio_server_carries_remote_instructions(self) -> None:
+        # Clients on the modern protocol read instructions from the Server itself
+        # (server/discover), not from InitializationOptions; both must carry them.
+        from contextlib import asynccontextmanager
+        from types import SimpleNamespace
+        from typing import Any
+        from unittest.mock import patch
+        from neuron_tickets_library_mcp import shared_proxy
+
+        remote_instructions = "remote shared-service instructions"
+        captured: dict[str, Any] = {}
+
+        @asynccontextmanager
+        async def fake_http_client(*_args: Any, **_kwargs: Any):
+            yield None, None
+
+        class FakeRemoteSession:
+            def __init__(self, *_args: Any) -> None:
+                pass
+
+            async def __aenter__(self) -> "FakeRemoteSession":
+                return self
+
+            async def __aexit__(self, *_exc: Any) -> None:
+                return None
+
+            async def initialize(self) -> SimpleNamespace:
+                return SimpleNamespace(instructions=remote_instructions)
+
+        @asynccontextmanager
+        async def fake_stdio_server():
+            yield None, None
+
+        class CapturingServer(shared_proxy.Server):
+            async def run(self, _read: Any, _write: Any, options: Any, *_args: Any, **_kwargs: Any) -> None:
+                captured["server"] = self
+                captured["options"] = options
+
+        with (patch.object(shared_proxy, "streamable_http_client", fake_http_client),
+              patch.object(shared_proxy, "ClientSession", FakeRemoteSession),
+              patch.object(shared_proxy, "stdio_server", fake_stdio_server),
+              patch.object(shared_proxy, "Server", CapturingServer)):
+            await shared_proxy._run_proxy(8765, self.TOKEN)
+
+        self.assertEqual(captured["server"].instructions, remote_instructions)
+        self.assertEqual(captured["options"].instructions, remote_instructions)
+
     @unittest.skipUnless(os.name == "nt", "Windows notification area")
     def test_tray_startup_failure_writes_redacted_diagnostic(self) -> None:
         from neuron_tickets_library_mcp.shared_proxy import TRAY_CONFIG_ENV, TRAY_LOG_ENV
