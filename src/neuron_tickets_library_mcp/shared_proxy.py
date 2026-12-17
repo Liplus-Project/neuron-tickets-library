@@ -307,6 +307,7 @@ async def _run_proxy(port: int, token: str) -> None:
 
                 server: Server[Any] = Server(
                     "neuron-tickets-library", version=application_version(),
+                    instructions=initialized.instructions,
                     on_list_tools=list_tools, on_call_tool=call_tool,
                 )
                 async with stdio_server() as (read_stream, write_stream):
