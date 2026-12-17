@@ -55,5 +55,5 @@ mechanics test と result-free preflight の通過は、candidate の有用性�
 - [Requirements](requirements.md)
 - [Confirmed-outcome feedback reinforcement](confirmed-outcome-feedback-reinforcement.md)
 - [Optional MCP Feedback Interface](optional-mcp-interface.md)
-- [Decision Structure](Decision-Structure.md)
+- [Decision Structure](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/Decision-Structure.md)
 - [Issue #111](https://github.com/Liplus-Project/neuron-tickets-library/issues/111)

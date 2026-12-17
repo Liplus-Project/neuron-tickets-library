@@ -2,7 +2,7 @@
 
 ## 正本境界
 
-judgment store の新規 judgment は SQLite の `judgments`、`judgment_revisions`、`judgment_relations` を machine-readable 正本とする。これは store 内の正本境界であり、NTL 自身の Decision Structure の正本は GitHub Wiki である（[Decision Structure](Decision-Structure.md) の Source-of-truth boundary）。store へ取り込んだ NTL 自身の判断は Wiki の写しとして扱う。relation label の意味は `judgment_relation_types` と `judgment_relation_type_revisions` を正本とする。`nodes` と `edges` は既存 retrieval contract を保つ検索 projection であり、判断の lifecycle や provenance の正本ではない。既存 Wiki entry の本番移行は fixture による import / export 検証後の別操作とし、この実装は自動移行しない。
+judgment store の新規 judgment は SQLite の `judgments`、`judgment_revisions`、`judgment_relations` を machine-readable 正本とする。これは store 内の正本境界であり、NTL 自身の Decision Structure の正本は GitHub Wiki である（[Decision Structure](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/Decision-Structure.md) の Source-of-truth boundary）。store へ取り込んだ NTL 自身の判断は Wiki の写しとして扱う。relation label の意味は `judgment_relation_types` と `judgment_relation_type_revisions` を正本とする。`nodes` と `edges` は既存 retrieval contract を保つ検索 projection であり、判断の lifecycle や provenance の正本ではない。既存 Wiki entry の本番移行は fixture による import / export 検証後の別操作とし、この実装は自動移行しない。
 
 ## Domain API
 
@@ -24,7 +24,7 @@ MCP の `write_judgment` は同じ domain API へ写像し、model に raw SQL �
 
 `NeuronTicketsLibrary.judgments` の relation type registry API は `register_relation_type`、`get_relation_type`、`list_relation_types`、`validate_relation_type` を提供する。write は `expected_revision=0` を新規登録、現在 revision の完全一致を更新条件とし、definition、namespace、provenance、active / deprecated lifecycle を一つの transaction で新 revision として保存する。duplicate retry と stale revision は部分更新せず fail closed にする。
 
-startup は `depends_on`、`refines`、`supersedes`、`conflicts_with`、`informs` を `docs/Decision-Structure.md` の Edge vocabulary と一致する revision 1 として決定的かつ冪等に登録する。既存 schema の relation row は source、target、type、作成時刻を保持したまま `relation_type_revision=1`、`assertion_kind=explicit` へ移行する。新規 assertion は登録済み type の current revision を束縛する。未知 type は revision を `null` とした explicit assertion として保存し、後日の registry 登録によって過去 assertion の適用時点を遡及変更しない。
+startup は `depends_on`、`refines`、`supersedes`、`conflicts_with`、`informs` を `docs/records/Decision-Structure.md` の Edge vocabulary と一致する revision 1 として決定的かつ冪等に登録する。既存 schema の relation row は source、target、type、作成時刻を保持したまま `relation_type_revision=1`、`assertion_kind=explicit` へ移行する。新規 assertion は登録済み type の current revision を束縛する。未知 type は revision を `null` とした explicit assertion として保存し、後日の registry 登録によって過去 assertion の適用時点を遡及変更しない。
 
 active な既知 type は warning を返さない。未知 type は `unknown_relation_type`、deprecated type は `deprecated_relation_type` の structured advisory warning を返す。warning は relation write を拒否せず、既存の自由な relation label contract を維持する。registry の get / list / validate と judgment read は成功・失敗とも persistent table を変更しない。
 

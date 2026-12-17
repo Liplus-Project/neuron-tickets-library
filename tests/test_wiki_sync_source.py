@@ -17,10 +17,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 HEAD = DOCS / "wiki" / "_Sidebar-head.md"
-INDEX = DOCS / "Decision-Structure.md"
+INDEX = DOCS / "records" / "Decision-Structure.md"
+PAGE_MAP = DOCS / "wiki" / "pages.tsv"
 BOUNDARY = "**判断構造**"
-# _Footer is navigation infrastructure; the Decision-Structure row heads the Wiki-only tail.
-NOT_IN_HEAD = {"_Footer", "Decision-Structure"}
+# _Footer is navigation infrastructure.
+NOT_IN_HEAD = {"_Footer"}
 WIKI_URL = "https://github.com/Liplus-Project/neuron-tickets-library/wiki/"
 
 MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -113,7 +114,7 @@ class DecisionIndexOwnershipTest(unittest.TestCase):
     """Index slugs are Wiki-only pages and never share a name with a docs-owned page."""
 
     def test_index_names_entries(self) -> None:
-        self.assertTrue(index_slugs(), "docs/Decision-Structure.md names no Wiki entry")
+        self.assertTrue(index_slugs(), "docs/records/Decision-Structure.md names no Wiki entry")
 
     def test_index_slugs_do_not_collide_with_docs_pages(self) -> None:
         collisions = sorted(index_slugs() & set(top_level_pages()))
@@ -127,6 +128,18 @@ class DecisionIndexOwnershipTest(unittest.TestCase):
         malformed = sorted(slug for slug in index_slugs() if not KEBAB.fullmatch(slug))
         self.assertEqual(malformed, [], "Decision Structure entries are lowercase kebab-case")
 
+    def test_index_keeps_its_wiki_page_name(self) -> None:
+        rows = [
+            row.split("\t")
+            for row in PAGE_MAP.read_text(encoding="utf-8").splitlines()
+            if row.strip() and not row.startswith("#")
+        ]
+        self.assertIn(
+            ("docs/records/Decision-Structure.md", "Decision-Structure"),
+            [tuple(row[:2]) for row in rows],
+            "docs/wiki/pages.tsv must publish the index as the Wiki page Decision-Structure",
+        )
+
 
 class MirroredLinkTest(unittest.TestCase):
     """Relative links in mirrored pages resolve both in docs/ and on the flat Wiki."""
@@ -134,7 +147,7 @@ class MirroredLinkTest(unittest.TestCase):
     def test_relative_links_name_top_level_markdown_pages(self) -> None:
         names = {path.name for path in top_level_pages().values()}
         broken: list[str] = []
-        for path in top_level_pages().values():
+        for path in [*top_level_pages().values(), INDEX]:
             for target in sorted(set(MARKDOWN_LINK.findall(strip_code(path.read_text(encoding="utf-8"))))):
                 if "://" in target or target.startswith("#") or target.startswith("mailto:"):
                     continue
