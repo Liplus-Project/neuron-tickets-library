@@ -43,7 +43,7 @@ class ListTicketsCliTest(unittest.TestCase):
         expected = self.engine.tickets.list(**filters)
         self.assertEqual({k: result[k] for k in expected}, expected)
         self.assertEqual([t["title"] for t in result["tickets"]], ["due memo"])
-        self.assertEqual(set(result["tickets"][0]), {"ticket_id", "title", "state", "review_by", "owner"})
+        self.assertEqual(set(result["tickets"][0]), {"ticket_id", "current_revision", "title", "state", "review_by", "owner"})
         self.assertNotIn("secret body", json.dumps(result))
 
     def test_state_owner_repository_filters_pass_through(self) -> None:

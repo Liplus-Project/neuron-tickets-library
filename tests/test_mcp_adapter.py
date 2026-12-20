@@ -1685,7 +1685,7 @@ class TicketMCPTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(listed.is_error, listed.content[0].text)
         self.assertEqual(json.loads(listed.content[0].text), listed.structured_content)
         row = next(item for item in listed.structured_content["tickets"] if item["ticket_id"] == number)
-        self.assertEqual(set(row), {"ticket_id", "title", "state", "review_by", "owner"})
+        self.assertEqual(set(row), {"ticket_id", "current_revision", "title", "state", "review_by", "owner"})
         self.assertEqual(listed.structured_content["page_size"], 20)
         opened = await self.call(self.lay, "get_ticket", ticket_id=number)
         self.assertEqual(opened.structured_content["ticket"]["body"], "最初の結論")

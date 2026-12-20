@@ -262,7 +262,7 @@ class ListTest(TicketTestCase):
         self.assertEqual((first["remaining"], first["next_page"]), (5, 2))
         self.assertEqual(first["tickets"][0]["ticket_id"], "NTL-25")
         self.assertEqual(
-            set(first["tickets"][0]), {"ticket_id", "title", "state", "review_by", "owner"}
+            set(first["tickets"][0]), {"ticket_id", "current_revision", "title", "state", "review_by", "owner"}
         )
         second = self.board.list(page=2)
         self.assertEqual(len(second["tickets"]), 5)
@@ -277,6 +277,10 @@ class ListTest(TicketTestCase):
         self.assertEqual([row["title"] for row in self.board.list()["tickets"]], ["active other", "active mine"])
         self.assertEqual([row["title"] for row in self.board.list(state="archived")["tickets"]], ["archived mine"])
         self.assertEqual(len(self.board.list(state="all")["tickets"]), 3)
+        self.assertEqual(
+            [(row["ticket_id"], row["current_revision"]) for row in self.board.list(state="all")["tickets"]],
+            [("NTL-3", 2), ("NTL-2", 1), ("NTL-1", 1)],
+        )
         archived = self.board.get("NTL-3")
         self.assertEqual(archived["state"], "archived")
         self.assertEqual([item["revision"] for item in archived["history"]], [1, 2])
