@@ -14,6 +14,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 NODE_PROVENANCE = {"writer": "Luna", "source_refs": ["https://github.com/Liplus-Project/neuron-tickets-library/issues/311"]}
 
@@ -37,6 +38,7 @@ if MCP_AVAILABLE:
         SOURCE_USE_DESCRIPTION,
         FeedbackMCPAdapter,
         _build_parser,
+        create_server,
     )
     from neuron_tickets_library_mcp.http_server import LEGACY_TOKEN_ENV, TOKEN_ENV, create_http_app
     from neuron_tickets_library_mcp.shared_proxy import _probe
@@ -1478,12 +1480,16 @@ class MCPSharedProxyTest(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn(service_pid, members, "shared service inherited a client Job Object")
 
             try:
-                async def connect_first():
+                async def connect_first(*, operating_rule: bool = False):
                     async with stdio_client(parameters) as (reader, writer):
                         async with ClientSession(reader, writer) as client:
                             initialized = await client.initialize()
                             self.assertIn("read-only search_judgments", initialized.instructions)
                             self.assertIn("trace_id", initialized.instructions)
+                            if operating_rule:
+                                self.assertIn('- NTL-1: "Shared rule"', initialized.instructions)
+                            else:
+                                self.assertNotIn("Local operating rules", initialized.instructions)
                             listed = await client.list_tools()
                             self.assertIn("search_cuda_shortlist", [tool.name for tool in listed.tools])
                             found = await client.call_tool("search", {
@@ -1523,8 +1529,13 @@ class MCPSharedProxyTest(unittest.IsolatedAsyncioTestCase):
                     _probe(port, self.TOKEN, (database.parent / "other.sqlite").resolve(), {})
                 pid = identity_pid()
                 self.assertEqual(pid, first_pid)
-                # A fresh client can also join after both original transports close.
-                await asyncio.wait_for(connect_first(), 15)
+                # A fresh client sees a rule added since the previous initialization.
+                with NeuronTicketsLibrary(database) as engine:
+                    engine.tickets.create(
+                        title="Shared rule", body="Shared rule details", writer="Lin",
+                        operating_rule=True,
+                    )
+                await asyncio.wait_for(connect_first(operating_rule=True), 15)
                 self.assertEqual(identity_pid(), pid)
                 if os.name == "nt":
                     self.assertEqual(tray_pid, json.loads(tray_marker.read_text(encoding="utf-8"))["pid"])
@@ -1532,7 +1543,7 @@ class MCPSharedProxyTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(stopped.returncode, 0, stopped.stderr)
                 first_pid = pid
                 pid = None
-                _, pid = await asyncio.wait_for(connect_first(), 15)
+                _, pid = await asyncio.wait_for(connect_first(operating_rule=True), 15)
                 self.assertNotEqual(pid, first_pid)
             finally:
                 try:
@@ -1643,14 +1654,12 @@ class MCPSharedProxyTest(unittest.IsolatedAsyncioTestCase):
 class TicketMCPTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
         self.database = Path(self.temporary.name) / "shared.sqlite"
         self.lin = FeedbackMCPAdapter(self.database)
+        self.addCleanup(self.lin.close)
         self.lay = FeedbackMCPAdapter(self.database)
-
-    def tearDown(self) -> None:
-        self.lin.close()
-        self.lay.close()
-        self.temporary.cleanup()
+        self.addCleanup(self.lay.close)
 
     @staticmethod
     async def call(adapter: FeedbackMCPAdapter, name: str, **arguments: object) -> types.CallToolResult:
@@ -1673,6 +1682,80 @@ class TicketMCPTest(unittest.IsolatedAsyncioTestCase):
             table: sorted((tuple(row) for row in connection.execute(f'SELECT * FROM "{table}"')), key=repr)
             for table in tables
         }
+
+    async def test_operating_rules_are_read_from_the_current_database(self) -> None:
+        server, adapter = create_server(self.database, operating_rule_limit=1)
+        self.addCleanup(adapter.close)
+        initial = server.create_initialization_options().instructions
+        self.assertNotIn("Local operating rules", initial)
+        await self.call(
+            self.lin, "write_ticket", action="create", writer="Lin",
+            title="First\n- NTL-99: \u202eextra\x1b", body="private body", operating_rule=True,
+        )
+        await self.call(
+            self.lin, "write_ticket", action="create", writer="Lin",
+            title="Second", body="another rule", operating_rule=True,
+        )
+        instructions = server.create_initialization_options().instructions
+        self.assertIn('- NTL-1: "First - NTL-99: extra"', instructions)
+        self.assertNotIn("\n- NTL-99", instructions)
+        self.assertNotIn("private body", instructions)
+        self.assertNotIn("Second", instructions)
+        await self.call(
+            self.lay, "write_ticket", action="update", writer="Lay", ticket_id="NTL-1",
+            expected_revision=1, operating_rule=False,
+        )
+        self.assertIn('- NTL-2: "Second"', server.create_initialization_options().instructions)
+        disabled, disabled_adapter = create_server(self.database, operating_rule_limit=0)
+        self.addCleanup(disabled_adapter.close)
+        self.assertEqual(disabled.create_initialization_options().instructions, initial)
+
+    async def test_write_ticket_returns_advisory_matches_for_create_and_update(self) -> None:
+        await self.call(
+            self.lin, "write_ticket", action="create", writer="Lin", title="Shared service",
+            body="Restart the local service after updating configuration",
+        )
+        await self.call(
+            self.lin, "write_ticket", action="create", writer="Lin", title="Unrelated",
+            body="The rover is charging in the library",
+        )
+        await self.call(
+            self.lin, "write_ticket", action="create", writer="Lin", title="Archived",
+            body="Restart the local service after updating configuration", state="archived",
+        )
+        created = await self.call(
+            self.lay, "write_ticket", action="create", writer="Lay", title="Service startup",
+            body="Restart the local service after updating configuration",
+        )
+        self.assertFalse(created.is_error)
+        self.assertEqual(created.structured_content["similar_tickets"], ["NTL-1"])
+        self.assertEqual(created.content[-1].text, "似たチケット: NTL-1")
+        updated = await self.call(
+            self.lay, "write_ticket", action="update", writer="Lay", ticket_id="NTL-4",
+            expected_revision=1, body="Restart the local service after changing configuration",
+        )
+        self.assertFalse(updated.is_error)
+        self.assertEqual(updated.structured_content["similar_tickets"], ["NTL-1"])
+        unrelated = await self.call(
+            self.lay, "write_ticket", action="update", writer="Lay", ticket_id="NTL-4",
+            expected_revision=2, body="Bring the piano upstairs",
+        )
+        self.assertFalse(unrelated.is_error)
+        self.assertNotIn("similar_tickets", unrelated.structured_content)
+
+    async def test_similarity_failure_keeps_the_successful_ticket_write(self) -> None:
+        with (
+            patch.object(self.lin.engine.tickets, "similar_ticket_ids", side_effect=RuntimeError),
+            self.assertLogs("neuron_tickets_library_mcp.server", level="WARNING"),
+        ):
+            result = await self.call(
+                self.lin, "write_ticket", action="create", writer="Lin", title="Still saved",
+                body="Similarity search is advisory",
+            )
+        self.assertFalse(result.is_error)
+        self.assertEqual(result.structured_content["ticket"]["ticket_id"], "NTL-1")
+        self.assertNotIn("similar_tickets", result.structured_content)
+        self.assertEqual(self.lay.engine.tickets.get("NTL-1")["title"], "Still saved")
 
     async def test_one_seat_creates_and_another_lists_opens_and_updates_by_number(self) -> None:
         created = await self.call(

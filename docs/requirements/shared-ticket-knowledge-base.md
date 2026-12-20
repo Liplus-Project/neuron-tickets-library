@@ -17,6 +17,8 @@
 - **R-9** チケット同士の種類付きのつながりを同じ SQLite データベースに保存し、つながりをたどった結果を目録と経路で返す。
 - **R-10** チケット機能は既存の MCP 入口から使え、既存の `search`、判断 tool、feedback、node expiry の結果と対象を変えない。
 - **R-11** 容量は無限ではないため、セッションはもう使わない（`archived` の）チケットを削除して、その本文・履歴・そのチケットから出るつながりの領域を空けられる。番号は再利用せず、削除済みの番号には削除済みの印だけを残す。
+- **R-12** 各 MCP 接続の初期化時に、運用ルールの印が付いた有効なチケットの番号と題を、その接続先のデータベースから説明文に載せる。見直しは既存の見直し日で行う。
+- **R-13** チケットの作成や題・本文の更新が成功した後、似たチケットがあれば番号を知らせる。通知は任意の確認を促すものであり、書き込みの成否に影響させない。
 
 ## 適用範囲
 
@@ -49,6 +51,12 @@
 - **R-9** つながりは出元のチケットの版に含め、更新で置き換える。種類は `depends_on`、`supersedes`、`failed_approach`、`previously_solved`、`similar` の五つで、それ以外、存在しない番号、自分自身へのつながり、削除済みのチケットへの新しいつながりは拒否する（すでに持っている削除済みへのつながりは更新で残せる）。たどる操作は起点の番号、種類、向き（出る / 入る / 両方）、1以上の有限の hop 数を受け、循環しても止まる。結果は各チケットの目録の行と、起点からの経路（例: `NTL-57 depends_on NTL-42`）を返し、本文を含めない。削除済みのチケットは目録の行の代わりに番号と削除済みの印を返す。
 - **R-10** stdio、手動 HTTP、`--shared` のいずれでも同じ tool として公開する。一覧・表示・探索の tool は read-only で、成功時も失敗時もデータベースを変更しない。書き込み tool は未知の項目を拒否する。チケットを作成・更新・削除しても既存の `search` と判断 tool の結果は変わらず、node expiry はチケットを削除しない。
 - **R-11** 削除は `archived` のチケットだけに、読んだ版番号と理由を必須として行う。`active` のチケットには `ticket_not_archived`、版番号が現在と一致しなければ stale、別の書き手が担当していれば claimed のエラーを返し、どの失敗でも何も書かない。担当が空か自分自身なら削除できる。成功すると、一つのトランザクションでそのチケットの題・本文・見直し日・担当・リポジトリ・GitHub リンクを空にし、全ての版とそのチケットから出るつながりを物理的に消し、番号には削除日時・削除した書き手・理由だけを残す。別のチケットからこのチケットへのつながりは、その別チケットの版の一部なので変えない。削除済みのチケットの更新・担当の取得と解放・再度の削除は `ticket_deleted` エラーにする。削除で空いたページは SQLite の空きページとなり、次の書き込みで再利用されて DB ファイルが伸びない。
+- **R-12** `write_ticket` の作成・更新で `operating_rule: true` を運用ルールの印として付け、`false` で外す。印は版に記録し、`get_ticket` で確認できる。既存チケットは印なしで引き継ぐ。印付きチケットに見直し日がなければ90日後を設定する。設定済みの日付は引き継ぎ、期限が来たら既存の `list_tickets(due=true)` で見直せる。有効かつ印付きのチケットだけを番号の昇順で載せ、本文は `get_ticket` で開く。題は300文字以内の一行に整える。対象がなければ段落全体を省く。表示件数の上限は `~/.ntl/config.json` の `operating_rule_limit` で設定し、既定は10件、0で段落を無効にする。上限に達したときは、追加前に既存のルールを Li+ の rules に昇格する、廃止する、または統合する。ラベルの付け外し、題の変更、アーカイブはサーバーを再起動せず次の接続に反映する。
+- **R-13** 通知の候補は他の有効なチケットとし、本文から抽出した語が双方の語の集合の半分以上を占めるものを、既存のチケットの関連度順で最大3件返す。成功結果の `similar_tickets` に番号を含め、テキストにも「似たチケット: NTL-x」と添える。候補がない場合と検索が失敗した場合は通知を省く。
+
+## 運用ルールの編集
+
+印の付与と印付きチケットの編集は、全接続先に向けた説明文に影響する。共有 DB への書き込みを信頼できる利用者・エージェントに限り、その中でも印付きチケットを管理する担当を決める。既存の MCP の書き込み権限で編集でき、自己申告の `writer` や担当はアクセス制御に使われない。
 
 ## 確認方法
 
@@ -63,6 +71,8 @@
 - **R-9** [`LinkTest`](../../tests/test_tickets.py) の `test_link_rules_and_cycle_safe_traversal` でつながりの拒否条件、循環を含む探索、経路、向きと種類の絞り込みを確認する。
 - **R-10** [`IsolationTest`](../../tests/test_tickets.py) の `test_tickets_do_not_change_search_or_node_expiry` で既存 `search` と node expiry への非干渉を、[`TicketMCPTest`](../../tests/test_mcp_adapter.py) の `test_read_tools_are_read_only_and_reject_unknown_fields` で tool の read-only 性と未知の項目の拒否を確認する。全体の合格条件は `test_one_seat_creates_and_another_lists_opens_and_updates_by_number` が同じ DB を開いた二つの adapter で確認する。別のセッションが実際に新しいチケットを拾って使えるかの運用での観測は未実施。
 - **R-11** [`DeleteTest`](../../tests/test_tickets.py) の `test_delete_requires_archived_current_unowned_ticket_and_writes_nothing_on_failure` で削除の条件と失敗時に何も書かないことを、`test_delete_removes_content_history_and_outgoing_links_and_keeps_a_tombstone` で本文・版・出るつながりの消去、削除済みの印、一覧からの除外、入ってくるつながりの削除済み表示、削除済みへの操作の拒否、番号の非再利用を、`test_revisions_cannot_be_deleted_outside_ticket_deletion` で削除以外の経路から版を消せないことを、`test_deleted_space_is_reused_by_next_writes` で空いたページが次の書き込みに再利用され DB ファイルが伸びないことを、`test_existing_database_is_upgraded_for_deletion` で削除機能のない既存 DB の移行を確認する。MCP の `write_ticket` の `delete` と他の adapter からの見え方は [`TicketMCPTest`](../../tests/test_mcp_adapter.py) の `test_delete_archived_ticket_leaves_tombstone_for_other_seats` で確認する。
+- **R-12** [`OperatingRuleTest`](../../tests/test_tickets.py) で期限・版・既存 DB の移行を確認する。[`test_mcp_adapter.py`](../../tests/test_mcp_adapter.py) の `test_operating_rules_are_read_from_the_current_database` と `test_two_stdio_clients_start_one_service_and_survive_first_exit` で、説明文の上限と一行化、印の変更、同じ共有サービスに接続し直したときの反映を確認する。設定の解決は [`test_shared_home.py`](../../tests/test_shared_home.py) の `test_operating_rule_limit_comes_from_shared_config` で確認する。
+- **R-13** [`TicketMCPTest`](../../tests/test_mcp_adapter.py) の `test_write_ticket_returns_advisory_matches_for_create_and_update` と `test_similarity_failure_keeps_the_successful_ticket_write` で、候補の通知、自分自身とアーカイブの除外、検索失敗時の保存成功を確認する。
 
 ## 実現
 

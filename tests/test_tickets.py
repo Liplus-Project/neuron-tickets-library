@@ -4,8 +4,9 @@ import sqlite3
 import tempfile
 import threading
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from neuron_tickets_library import NeuronTicketsLibrary
 from neuron_tickets_library.storage import SQLiteStore
@@ -253,6 +254,50 @@ class StateAndReviewDateTest(TicketTestCase):
         self.assertEqual(self.board.get("NTL-1")["state"], "active")
 
 
+class OperatingRuleTest(TicketTestCase):
+    def test_label_uses_existing_revision_and_review_workflows(self) -> None:
+        ordinary = self.create(title="ordinary")
+        dated = self.create(title="dated", review_by="2000-01-01")
+        cutoff = (date.today() + timedelta(days=90)).isoformat()
+        self.assertEqual(self.board.operating_rule_titles(10), [])
+        marked = self.board.update(
+            ordinary["ticket_id"], expected_revision=1, writer="Lin", operating_rule=True,
+        )
+        self.assertTrue(marked["operating_rule"])
+        self.assertEqual(marked["review_by"], cutoff)
+        self.assertFalse(self.board.get(ordinary["ticket_id"], revision=1)["operating_rule"])
+        self.board.update(dated["ticket_id"], expected_revision=1, writer="Lin", operating_rule=True)
+        self.assertEqual(self.board.operating_rule_titles(1), [("NTL-1", "ordinary")])
+        due = self.board.list(due=True, as_of=cutoff)
+        self.assertEqual({row["ticket_id"] for row in due["tickets"]}, {"NTL-1", "NTL-2"})
+        self.assertEqual(self.board.get("NTL-2")["review_by"], "2000-01-01")
+        self.board.update("NTL-1", expected_revision=2, writer="Lin", operating_rule=False)
+        self.board.update("NTL-2", expected_revision=2, writer="Lin", state="archived")
+        self.assertEqual(self.board.operating_rule_titles(10), [])
+        self.assertTrue(self.board.get("NTL-2")["operating_rule"])
+        self.board.delete("NTL-2", expected_revision=3, writer="Lin", reason="obsolete")
+        marker = self.store.connection.execute(
+            "SELECT operating_rule FROM tickets WHERE ticket_number = 2"
+        ).fetchone()[0]
+        self.assertEqual(marker, 0)
+
+    def test_existing_database_gains_label_without_changing_records(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "before-operating-rule.sqlite"
+            with SQLiteStore(database) as store:
+                board = TicketBoard(store)
+                original = board.create(title="existing", body="retained", writer="Lin")
+                for table in ("tickets", "ticket_revisions"):
+                    store.connection.execute(f"ALTER TABLE {table} DROP COLUMN operating_rule")
+            with SQLiteStore(database) as store:
+                board = TicketBoard(store)
+                self.assertEqual(board.get("NTL-1"), original)
+                self.assertEqual(board.operating_rule_titles(10), [])
+                self.assertTrue(board.update(
+                    "NTL-1", expected_revision=1, writer="Lin", operating_rule=True,
+                )["operating_rule"])
+
+
 class ListTest(TicketTestCase):
     def test_pages_of_twenty_with_remaining_count(self) -> None:
         for index in range(25):
@@ -292,17 +337,19 @@ class ListTest(TicketTestCase):
         self.assertTicketError("invalid_argument", self.board.list, sort="oldest")
 
     def test_sort_orders(self) -> None:
-        self.create(title="alpha", body="cache は関係ない", review_by="2026-12-10")
-        self.create(title="beta", body="共有チケットの一覧", review_by="2026-12-01")
-        self.create(title="gamma cache", body="cache cache")
-        self.create(title="delta", body="共有チケット", review_by="2026-12-01")
-        self.board.update("NTL-1", expected_revision=1, writer="Lin", body="cache を更新")
+        with patch.object(self.board, "_now", return_value="2026-12-01T00:00:00.000000Z"):
+            self.create(title="alpha", body="cache は関係ない", review_by="2026-12-10")
+            self.create(title="beta", body="共有チケットの一覧", review_by="2026-12-01")
+            self.create(title="gamma cache", body="cache cache")
+            self.create(title="delta", body="共有チケット", review_by="2026-12-01")
+        with patch.object(self.board, "_now", return_value="2026-12-01T00:00:00.000001Z"):
+            self.board.update("NTL-1", expected_revision=1, writer="Lin", body="cache を更新")
 
         def ids(**kwargs: object) -> list[str]:
             return [row["ticket_id"] for row in self.board.list(**kwargs)["tickets"]]
 
         self.assertEqual(ids(), ["NTL-4", "NTL-3", "NTL-2", "NTL-1"])
-        self.assertEqual(ids(sort="updated")[0], "NTL-1")
+        self.assertEqual(ids(sort="updated"), ["NTL-1", "NTL-4", "NTL-3", "NTL-2"])
         self.assertEqual(ids(sort="review_by"), ["NTL-2", "NTL-4", "NTL-1", "NTL-3"])
         self.assertEqual(ids(sort="relevance", query="cache"), ["NTL-3", "NTL-1"])
         self.assertEqual(ids(sort="relevance", query="共有チケット"), ["NTL-2", "NTL-4"])

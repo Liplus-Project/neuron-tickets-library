@@ -15,13 +15,17 @@ import json
 import re
 import sqlite3
 from collections import deque
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Iterable
 
 from .retrieval import tokenize
 from .storage import SQLiteStore
 
 PAGE_SIZE = 20
+MAX_TICKET_TITLE_LENGTH = 300
+MAX_SIMILAR_TICKETS = 3
+MAX_TICKET_QUERY_LENGTH = 8192
+DEFAULT_RULE_REVIEW_INTERVAL = timedelta(days=90)
 MAX_HOPS = 32
 TICKET_STATES = ("active", "archived")
 LINK_TYPES = ("depends_on", "supersedes", "failed_approach", "previously_solved", "similar")
@@ -104,6 +108,12 @@ class TicketBoard:
     def _state(value: Any) -> str:
         if value not in TICKET_STATES:
             raise TicketError("invalid_argument", "state must be active or archived")
+        return value
+
+    @staticmethod
+    def _operating_rule(value: Any) -> bool:
+        if type(value) is not bool:
+            raise TicketError("invalid_argument", "operating_rule must be a boolean")
         return value
 
     @staticmethod
@@ -219,19 +229,19 @@ class TicketBoard:
             """
             INSERT INTO ticket_revisions(
                 ticket_number, revision, title, body, state, review_by, owner, repository,
-                github_links_json, links_json, writer, reason, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                github_links_json, links_json, writer, reason, created_at, operating_rule
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 number, row["current_revision"], row["title"], row["body"], row["state"],
                 row["review_by"], row["owner"], row["repository"], row["github_links_json"],
-                TicketBoard._links_json(links), writer, reason, now,
+                TicketBoard._links_json(links), writer, reason, now, row["operating_rule"],
             ),
         )
 
     def _conflict(self, connection: sqlite3.Connection, number: int) -> sqlite3.Row:
         row = connection.execute(
-            "SELECT current_revision, owner, state, deleted_at FROM tickets "
+            "SELECT current_revision, owner, state, deleted_at, operating_rule, review_by FROM tickets "
             "WHERE ticket_number = ?",
             (number,),
         ).fetchone()
@@ -262,15 +272,19 @@ class TicketBoard:
         review_by: str | None = None,
         owner: str | None = None,
         repository: str | None = None,
+        operating_rule: bool = False,
         github_links: Iterable[str] = (),
         links: Iterable[dict[str, str]] = (),
         reason: str | None = None,
     ) -> dict[str, Any]:
-        title = self._text(title, "title", 300)
+        title = self._text(title, "title", MAX_TICKET_TITLE_LENGTH)
         body = self._text(body, "body", 100_000)
         writer = self._text(writer, "writer", 128)
         state = self._state(state)
         review_by = self._date(review_by, "review_by")
+        operating_rule = self._operating_rule(operating_rule)
+        if operating_rule and review_by is None:
+            review_by = (date.today() + DEFAULT_RULE_REVIEW_INTERVAL).isoformat()
         owner = self._optional_text(owner, "owner", 128)
         repository = self._repository(repository)
         github = self._github_links(list(github_links))
@@ -284,11 +298,11 @@ class TicketBoard:
                 """
                 INSERT INTO tickets(
                     current_revision, title, body, state, review_by, owner, repository,
-                    github_links_json, created_at, updated_at
-                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    github_links_json, created_at, updated_at, operating_rule
+                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (title, body, state, review_by, owner, repository,
-                 json.dumps(github, ensure_ascii=False), now, now),
+                 json.dumps(github, ensure_ascii=False), now, now, operating_rule),
             )
             number = int(cursor.lastrowid)
             self._replace_links(connection, number, normalized)
@@ -306,6 +320,7 @@ class TicketBoard:
         state: Any = _UNSET,
         review_by: Any = _UNSET,
         repository: Any = _UNSET,
+        operating_rule: Any = _UNSET,
         github_links: Any = _UNSET,
         links: Any = _UNSET,
         reason: str | None = None,
@@ -317,7 +332,7 @@ class TicketBoard:
         reason = self._optional_text(reason, "reason", 2000)
         changes: dict[str, Any] = {}
         if title is not _UNSET:
-            changes["title"] = self._text(title, "title", 300)
+            changes["title"] = self._text(title, "title", MAX_TICKET_TITLE_LENGTH)
         if body is not _UNSET:
             changes["body"] = self._text(body, "body", 100_000)
         if state is not _UNSET:
@@ -326,6 +341,8 @@ class TicketBoard:
             changes["review_by"] = self._date(review_by, "review_by")
         if repository is not _UNSET:
             changes["repository"] = self._repository(repository)
+        if operating_rule is not _UNSET:
+            changes["operating_rule"] = self._operating_rule(operating_rule)
         if github_links is not _UNSET:
             changes["github_links_json"] = json.dumps(
                 self._github_links(github_links), ensure_ascii=False
@@ -336,6 +353,12 @@ class TicketBoard:
         now = self._now()
         with self.store.transaction() as connection:
             self._begin(connection)
+            if operating_rule is True or (operating_rule is _UNSET and review_by is None):
+                current = self._conflict(connection, number)
+                if (operating_rule is True or current["operating_rule"]) and (
+                    changes.get("review_by", current["review_by"]) is None
+                ):
+                    changes["review_by"] = (date.today() + DEFAULT_RULE_REVIEW_INTERVAL).isoformat()
             if normalized is not None:
                 self._conflict(connection, number)
                 self._require_targets(
@@ -447,7 +470,7 @@ class TicketBoard:
                 """
                 UPDATE tickets SET
                     title = '', body = '', review_by = NULL, owner = NULL, repository = NULL,
-                    github_links_json = '[]', updated_at = ?,
+                    github_links_json = '[]', operating_rule = 0, updated_at = ?,
                     deleted_at = ?, deleted_by = ?, deletion_reason = ?
                 WHERE ticket_number = ? AND current_revision = ? AND state = 'archived'
                     AND (owner IS NULL OR owner = ?) AND deleted_at IS NULL
@@ -566,6 +589,7 @@ class TicketBoard:
             "review_by": row["review_by"],
             "owner": row["owner"],
             "repository": row["repository"],
+            "operating_rule": bool(row["operating_rule"]),
             "github_links": json.loads(row["github_links_json"]),
             "links": [
                 {**link, "deleted": True} if parse_ticket_id(link["target_id"]) in deleted else link
@@ -579,6 +603,49 @@ class TicketBoard:
             "updated_at": latest["updated_at"],
             "history": history,
         }
+
+    def operating_rule_titles(self, limit: int) -> list[tuple[str, str]]:
+        """Read only active labeled titles from the current database snapshot."""
+        return [
+            (ticket_id(row["ticket_number"]), row["title"])
+            for row in self.store.connection.execute(
+                "SELECT ticket_number, title FROM tickets "
+                "WHERE operating_rule = 1 AND state = 'active' AND deleted_at IS NULL "
+                "ORDER BY ticket_number LIMIT ?",
+                (limit,),
+            )
+        ]
+
+    @staticmethod
+    def _rank_relevant(rows: Iterable[sqlite3.Row], terms: set[str]) -> list[sqlite3.Row]:
+        matches = []
+        for row in rows:
+            title = row["title"].casefold()
+            body = row["body"].casefold()
+            score = sum(2 * title.count(term) + body.count(term) for term in terms)
+            if score:
+                matches.append((-score, row["ticket_number"], row))
+        matches.sort()
+        return [row for _, _, row in matches]
+
+    def similar_ticket_ids(self, ticket: str, body: str) -> list[str]:
+        """Rank active alternatives using ticket relevance and substantial body overlap."""
+        terms = set(tokenize(body))
+        if not terms:
+            return []
+        # Keep the scoring work bounded by the same query length as list_tickets.
+        query_terms = set(tokenize(body[:MAX_TICKET_QUERY_LENGTH]))
+        matches = []
+        for row in self.store.connection.execute(
+            "SELECT ticket_number, title, body FROM tickets "
+            "WHERE state = 'active' AND deleted_at IS NULL AND ticket_number != ?",
+            (parse_ticket_id(ticket),),
+        ):
+            candidate_terms = set(tokenize(row["body"]))
+            if 2 * len(terms & candidate_terms) >= len(terms | candidate_terms):
+                matches.append(row)
+        ranked = self._rank_relevant(matches, query_terms)
+        return [ticket_id(row["ticket_number"]) for row in ranked[:MAX_SIMILAR_TICKETS]]
 
     def list(
         self,
@@ -604,10 +671,10 @@ class TicketBoard:
             raise TicketError("invalid_argument", "page must be a positive integer")
         owner = self._optional_text(owner, "owner", 128)
         repository = self._repository(repository)
-        terms: list[str] = []
+        terms: set[str] = set()
         if query is not None:
-            query = self._text(query, "query", 8192)
-            terms = sorted(set(tokenize(query)))
+            query = self._text(query, "query", MAX_TICKET_QUERY_LENGTH)
+            terms = set(tokenize(query))
             if not terms:
                 raise TicketError("invalid_argument", "query has no searchable terms")
         if sort == "relevance" and not terms:
@@ -639,15 +706,6 @@ class TicketBoard:
             f"FROM tickets {clause}",
             parameters,
         ).fetchall()
-        scores: dict[int, float] = {}
-        if terms:
-            for row in rows:
-                title = row["title"].casefold()
-                body = row["body"].casefold()
-                score = sum(2 * title.count(term) + body.count(term) for term in terms)
-                if score > 0:
-                    scores[int(row["ticket_number"])] = float(score)
-            rows = [row for row in rows if int(row["ticket_number"]) in scores]
         number = lambda row: int(row["ticket_number"])  # noqa: E731
         if sort == "newest":
             rows.sort(key=lambda row: -number(row))
@@ -657,7 +715,7 @@ class TicketBoard:
         elif sort == "review_by":
             rows.sort(key=lambda row: (row["review_by"] is None, row["review_by"] or "", number(row)))
         else:
-            rows.sort(key=lambda row: (-scores[number(row)], number(row)))
+            rows = self._rank_relevant(rows, terms)
         start = (page - 1) * PAGE_SIZE
         selected = rows[start:start + PAGE_SIZE]
         remaining = max(0, len(rows) - start - len(selected))

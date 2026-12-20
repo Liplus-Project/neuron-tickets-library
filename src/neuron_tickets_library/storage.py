@@ -89,7 +89,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     updated_at TEXT NOT NULL,
     deleted_at TEXT,
     deleted_by TEXT,
-    deletion_reason TEXT
+    deletion_reason TEXT,
+    operating_rule INTEGER NOT NULL DEFAULT 0 CHECK(operating_rule IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS ticket_revisions (
@@ -106,6 +107,7 @@ CREATE TABLE IF NOT EXISTS ticket_revisions (
     writer TEXT NOT NULL,
     reason TEXT,
     created_at TEXT NOT NULL,
+    operating_rule INTEGER NOT NULL DEFAULT 0 CHECK(operating_rule IN (0, 1)),
     PRIMARY KEY (ticket_number, revision)
 );
 
@@ -491,6 +493,7 @@ class SQLiteStore:
             + TICKET_REVISION_UPDATE_GUARD
         )
         self._add_ticket_deletion()
+        self._add_ticket_operating_rule()
         self._rewrite_legacy_ticket_references()
         self._allow_shared_successor()
         self._add_node_usage_columns()
@@ -616,6 +619,26 @@ class SQLiteStore:
                 connection.execute("DROP TRIGGER IF EXISTS ticket_revisions_no_delete")
                 connection.execute(TICKET_REVISION_DELETE_GUARD)
         self.connection.commit()
+
+    def _add_ticket_operating_rule(self) -> None:
+        """Add the label to existing tickets and revisions without rewriting either."""
+        tables = ("tickets", "ticket_revisions")
+        if all(self._has_operating_rule_column(table) for table in tables):
+            return
+        with self.transaction() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for table in tables:
+                if not self._has_operating_rule_column(table):
+                    connection.execute(
+                        f"ALTER TABLE {table} ADD COLUMN operating_rule "
+                        "INTEGER NOT NULL DEFAULT 0 CHECK(operating_rule IN (0, 1))"
+                    )
+
+    def _has_operating_rule_column(self, table: str) -> bool:
+        return any(
+            row["name"] == "operating_rule"
+            for row in self.connection.execute(f"PRAGMA table_info({table})")
+        )
 
     def _rewrite_legacy_ticket_references(self) -> None:
         """Rewrite stored ``NGR-<n>`` ticket references to ``NTL-<n>`` exactly once.

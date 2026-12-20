@@ -24,7 +24,7 @@ from neuron_tickets_library.cuda_shortlist_retrieval import CudaShortlistRetriev
 from neuron_tickets_library.database_home import DatabaseResolution, prepare_database
 from neuron_tickets_library.evidence_feedback import EngineConfig
 from neuron_tickets_library.home_migration import migrate_legacy_home_on_start
-from neuron_tickets_library.user_config import resolve_shared
+from neuron_tickets_library.user_config import DEFAULT_OPERATING_RULE_LIMIT, resolve_shared
 
 from .server import create_server
 
@@ -69,14 +69,16 @@ class BearerTokenGate:
 def create_http_app(database: str | Path, *, port: int = DEFAULT_PORT,
                     cuda_retriever: Any = None, bearer_token: str,
                     service_config: dict[str, Any] | None = None,
-                    engine_config: EngineConfig | None = None) -> Starlette:
+                    engine_config: EngineConfig | None = None,
+                    operating_rule_limit: int = DEFAULT_OPERATING_RULE_LIMIT) -> Starlette:
     """Create one process-owned adapter and one session manager for all clients."""
     if not 1 <= port <= 65535:
         raise ValueError("port must be from 1 through 65535")
     # Validate before opening the database or allocating the optional retriever.
     _validate_bearer_token(bearer_token)
     server, adapter = create_server(database, config=engine_config,
-                                    cuda_retriever=cuda_retriever, expose_cuda=True)
+                                    cuda_retriever=cuda_retriever, expose_cuda=True,
+                                    operating_rule_limit=operating_rule_limit)
     manager = StreamableHTTPSessionManager(
         server, json_response=True,
         security_settings=TransportSecuritySettings(
@@ -178,9 +180,11 @@ def main(argv: list[str] | None = None) -> None:
             "cuda_device": args.cuda_device,
         }
     service_config.update(resolved.feedback_identity())
+    service_config.update(resolved.operating_rule_identity())
     app = create_http_app(database, port=args.port, cuda_retriever=retriever,
                           bearer_token=bearer_token, service_config=service_config,
-                          engine_config=engine_config)
+                          engine_config=engine_config,
+                          operating_rule_limit=resolved.operating_rule_limit)
     print(f"NTL MCP: http://127.0.0.1:{args.port}/mcp/", flush=True)
     server = uvicorn.Server(uvicorn.Config(
         app, host="127.0.0.1", port=args.port, workers=1, timeout_graceful_shutdown=5,
