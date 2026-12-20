@@ -21,6 +21,8 @@ sibling normalization は soft-start と独立に指定できる。
 有効値は共有サービスの `EngineConfig` と identity の `config.feedback` に入り、
 MCP `search` の effective-config provenance に現れる。設定を変えたら共有サービスを停止してから再接続する。
 
+MCP 説明文の運用ルール表示件数は `operating_rule_limit` で指定する。既定は10件で、0で表示を無効にできる。単体 stdio と共有 HTTP サービスは起動時に中央 JSON から値を読み、共有サービスの identity は既定値と異なる場合に `config.operating_rule_limit` を返す。上限を変更したときは共有サービスを停止してから再接続する。チケット側の印や題の変更はサービスの再起動なしで次の接続に反映される。
+
 旧 `.ngrdb/knowledge.db` が存在する未移行環境では既定起動を拒否する。
 `--migrate-home --confirm-stopped` は利用者が全クライアントと旧トレイを終了した後に
 実行する。実行中の NTL 本体・トレイ・プロキシおよび SQLite 書込みロックを検出した場合は拒否する。

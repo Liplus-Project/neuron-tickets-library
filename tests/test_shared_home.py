@@ -71,6 +71,19 @@ class SharedHomeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             write_config({"cuda_cache": ""}, home=self.home)
 
+    def test_operating_rule_limit_comes_from_shared_config(self):
+        default = resolve_shared(home=self.home, environ={})
+        self.assertEqual(default.operating_rule_limit, 10)
+        self.assertEqual(default.operating_rule_identity(), {})
+        for limit in (0, 4):
+            write_config({"operating_rule_limit": limit}, home=self.home)
+            resolved = resolve_shared(home=self.home, environ={})
+            self.assertEqual(resolved.operating_rule_limit, limit)
+            self.assertEqual(resolved.operating_rule_identity(), {"operating_rule_limit": limit})
+        for invalid in (True, -1, 1.5, "4", 2**63):
+            with self.assertRaises(ValueError):
+                write_config({"operating_rule_limit": invalid}, home=self.home)
+
     def test_cuda_is_opt_in_and_must_be_complete(self):
         self.assertEqual(resolve_shared(home=self.home, environ={}).cuda_identity(), {})
         write_config({"cuda_cache": "cache.db"}, home=self.home)

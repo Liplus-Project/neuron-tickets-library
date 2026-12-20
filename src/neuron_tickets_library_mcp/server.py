@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import math
 import os
 import re
@@ -14,8 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from mcp import types
-from mcp.server.lowlevel import NotificationOptions, Server
-from mcp.server.models import InitializationOptions
+from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 from mcp.shared.exceptions import MCPError
 
@@ -28,7 +28,11 @@ from neuron_tickets_library.config_provenance import (
     search_with_surface,
 )
 from neuron_tickets_library.evidence_feedback import EngineConfig, NeuronTicketsLibrary
-from neuron_tickets_library.tickets import LINK_TYPES, PAGE_SIZE, TicketError
+from neuron_tickets_library.tickets import (
+    LINK_TYPES, MAX_SIMILAR_TICKETS, MAX_TICKET_QUERY_LENGTH, MAX_TICKET_TITLE_LENGTH,
+    PAGE_SIZE, TicketError,
+)
+from neuron_tickets_library.user_config import DEFAULT_OPERATING_RULE_LIMIT, read_config
 
 from .package_version import application_version
 
@@ -341,6 +345,7 @@ TICKET_OUTPUT = _object(
         "current_revision": {"type": "integer", "minimum": 1},
         "title": {"type": "string"},
         "body": {"type": "string"},
+        "operating_rule": {"type": "boolean"},
         "state": {"type": "string", "enum": ["active", "archived"]},
         "review_by": _NULLABLE_STRING,
         "owner": _NULLABLE_STRING,
@@ -381,8 +386,9 @@ TICKET_WRITE_INPUT = _object(
         "writer": {"type": "string", "minLength": 1, "maxLength": 128},
         "ticket_id": _TICKET_ID_SCHEMA,
         "expected_revision": {"type": "integer", "minimum": 1},
-        "title": {"type": "string", "minLength": 1, "maxLength": 300},
+        "title": {"type": "string", "minLength": 1, "maxLength": MAX_TICKET_TITLE_LENGTH},
         "body": {"type": "string", "minLength": 1},
+        "operating_rule": {"type": "boolean"},
         "state": {"type": "string", "enum": ["active", "archived"]},
         "review_by": {"type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
         "owner": {"type": "string", "minLength": 1, "maxLength": 128},
@@ -398,6 +404,10 @@ TICKET_WRITE_OUTPUT = _object(
         "contract_version": _CONTRACT_VERSION_SCHEMA,
         "action": {"type": "string"},
         "ticket": {"oneOf": [TICKET_OUTPUT, TICKET_DELETED_OUTPUT]},
+        "similar_tickets": {
+            "type": "array", "minItems": 1, "maxItems": MAX_SIMILAR_TICKETS,
+            "items": _TICKET_ID_SCHEMA,
+        },
     },
     ["contract_version", "action", "ticket"],
 )
@@ -413,7 +423,7 @@ TICKET_LIST_INPUT = _object(
             "type": "string", "enum": ["newest", "updated", "review_by", "relevance"],
             "default": "newest",
         },
-        "query": {"type": "string", "minLength": 1, "maxLength": 8192},
+        "query": {"type": "string", "minLength": 1, "maxLength": MAX_TICKET_QUERY_LENGTH},
         "page": {"type": "integer", "minimum": 1, "default": 1},
     },
     ["contract_version"],
@@ -496,7 +506,11 @@ TICKET_WRITE_DESCRIPTION = (
     "links to free space; it fails with ticket_not_archived on an active ticket and with "
     "ticket_claimed while another writer owns it. The number is never reused: get_ticket "
     "then returns only a tombstone (deleted_at, deleted_by, deletion_reason), list_tickets "
-    "omits it, and links other tickets hold to it read back with deleted=true."
+    "omits it, and links other tickets hold to it read back with deleted=true. "
+    "Trusted writers can set operating_rule=true to surface the active ticket title "
+    "in server instructions for all agents on their next connection, or false to remove it. "
+    "A marked ticket without a review date gets one 90 days out. Creating a ticket or "
+    "updating its title or body can return advisory similar_tickets after the write succeeds."
 )
 TICKET_LIST_DESCRIPTION = (
     "List shared tickets as a catalogue (ticket_id, current_revision, title, state, review_by, owner) without "
@@ -1662,6 +1676,7 @@ class FeedbackMCPAdapter:
     def _write_ticket(self, data: dict[str, Any]) -> dict[str, Any]:
         content = {
             "title", "body", "state", "review_by", "repository", "github_links", "links",
+            "operating_rule",
         }
         common = {"contract_version", "action", "writer", "reason"}
         action = data.get("action")
@@ -1705,7 +1720,19 @@ class FeedbackMCPAdapter:
                 data["ticket_id"], expected_revision=data["expected_revision"],
                 writer=data["writer"], reason=data.get("reason"),
             )
-        return {"contract_version": CONTRACT_VERSION, "action": action, "ticket": ticket}
+        output = {"contract_version": CONTRACT_VERSION, "action": action, "ticket": ticket}
+        if "body" in ticket and (
+            action == "create" or (action == "update" and {"title", "body"} & data.keys())
+        ):
+            # Similarity is advisory, and the write has already committed.
+            try:
+                similar = board.similar_ticket_ids(ticket["ticket_id"], ticket["body"])
+            except Exception:  # noqa: BLE001 - advisory errors cannot fail a committed write
+                logging.getLogger(__name__).warning("Could not check for similar tickets")
+                similar = []
+            if similar:
+                output["similar_tickets"] = similar
+        return output
 
     def _list_tickets(self, data: dict[str, Any]) -> dict[str, Any]:
         allowed = {
@@ -1740,8 +1767,13 @@ class FeedbackMCPAdapter:
     @staticmethod
     def _success(output: dict[str, Any]) -> types.CallToolResult:
         text = json.dumps(output, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        content = [types.TextContent(text=text)]
+        if "similar_tickets" in output:
+            content.append(
+                types.TextContent(text="似たチケット: " + ", ".join(output["similar_tickets"]))
+            )
         return types.CallToolResult(
-            content=[types.TextContent(text=text)],
+            content=content,
             structured_content=output,
             is_error=False,
             result_type="complete",
@@ -1833,48 +1865,77 @@ class FeedbackMCPAdapter:
         return value
 
 
+class TicketMCPServer(Server[Any]):
+    def __init__(self, adapter: FeedbackMCPAdapter, operating_rule_limit: int) -> None:
+        self._tickets = adapter.engine.tickets
+        self._operating_rule_limit = operating_rule_limit
+        super().__init__(
+            "neuron-tickets-library",
+            version=application_version(),
+            instructions=(
+                "Neuron Tickets Library can store information shared by AI sessions on the same PC. "
+                "Use the read-only search_judgments tool when you need to check another session's "
+                "decisions or handoff assumptions. "
+                "Shared tickets (NTL-<n>) hold one topic each: list_tickets shows the catalogue, "
+                "get_ticket opens one, and write_ticket creates, updates, or claims them. "
+                "Search local Neuron Tickets Library sources, then report ordered source-use "
+                "transitions and delayed outcomes with the returned trace_id."
+            ),
+            on_list_tools=adapter.list_tools,
+            on_call_tool=adapter.call_tool,
+        )
+
+    @property
+    def instructions(self) -> str | None:
+        # One HTTP Server is shared by all sessions; read the current titles on initialize.
+        if not self._operating_rule_limit:
+            return self._base_instructions
+        rules = self._tickets.operating_rule_titles(self._operating_rule_limit)
+        if not rules:
+            return self._base_instructions
+        lines = []
+        for number, title in rules:
+            printable = "".join(
+                char for char in title[:MAX_TICKET_TITLE_LENGTH]
+                if char.isprintable() or char.isspace()
+            )
+            single_line = " ".join(printable.split())
+            lines.append(f"- {number}: " + json.dumps(single_line, ensure_ascii=False))
+        return "\n".join([
+            self._base_instructions or "",
+            "",
+            "Local operating rules. Open each rule's body with get_ticket when relevant.",
+            *lines,
+        ])
+
+    @instructions.setter
+    def instructions(self, value: str | None) -> None:
+        self._base_instructions = value
+
+
 def create_server(
     database: str | Path, *, config: EngineConfig | None = None,
     cuda_retriever: Any = None, expose_cuda: bool = False,
+    operating_rule_limit: int = DEFAULT_OPERATING_RULE_LIMIT,
 ) -> tuple[Server[Any], FeedbackMCPAdapter]:
     adapter = FeedbackMCPAdapter(database, config=config, cuda_retriever=cuda_retriever,
                                  expose_cuda=expose_cuda)
-    server: Server[Any] = Server(
-        "neuron-tickets-library",
-        version=application_version(),
-        instructions=(
-            "Neuron Tickets Library can store information shared by AI sessions on the same PC. "
-            "Use the read-only search_judgments tool when you need to check another session's "
-            "decisions or handoff assumptions. "
-            "Shared tickets (NTL-<n>) hold one topic each: list_tickets shows the catalogue, "
-            "get_ticket opens one, and write_ticket creates, updates, or claims them. "
-            "Search local Neuron Tickets Library sources, then report ordered source-use "
-            "transitions and delayed outcomes with the returned trace_id."
-        ),
-        on_list_tools=adapter.list_tools,
-        on_call_tool=adapter.call_tool,
-    )
-    return server, adapter
+    return TicketMCPServer(adapter, operating_rule_limit), adapter
 
 
 async def _run(
-    database: str | Path, *, config: EngineConfig | None = None
+    database: str | Path, *, config: EngineConfig | None = None,
+    operating_rule_limit: int = DEFAULT_OPERATING_RULE_LIMIT,
 ) -> None:
-    server, adapter = create_server(database, config=config)
+    server, adapter = create_server(
+        database, config=config, operating_rule_limit=operating_rule_limit,
+    )
     try:
         async with stdio_server() as (read_stream, write_stream):
             await server.run(
                 read_stream,
                 write_stream,
-                InitializationOptions(
-                    server_name="neuron-tickets-library",
-                    server_version=application_version(),
-                    capabilities=server.get_capabilities(
-                        notification_options=NotificationOptions(),
-                        experimental_capabilities={},
-                    ),
-                    instructions=server.instructions,
-                ),
+                server.create_initialization_options(),
             )
     finally:
         adapter.close()
@@ -2036,9 +2097,13 @@ def main() -> None:
     )
     try:
         migrate_legacy_home_on_start(arguments.database)
+        document = read_config()
         database = prepare_database(
-            resolve_database(arguments.database, environ=os.environ)
+            resolve_database(arguments.database, environ=os.environ, configuration=document)
         )
     except ValueError as error:
         parser.error(str(error))
-    asyncio.run(_run(database, config=config))
+    asyncio.run(_run(
+        database, config=config,
+        operating_rule_limit=document.get("operating_rule_limit", DEFAULT_OPERATING_RULE_LIMIT),
+    ))

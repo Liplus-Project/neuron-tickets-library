@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PORT = 8765
+DEFAULT_OPERATING_RULE_LIMIT = 10
 PATH_FIELDS = ("database", "cuda_cache", "cuda_e5_snapshot", "cuda_v2_m3_snapshot")
 FIELDS = (*PATH_FIELDS, "port", "cuda_device")
 # Feedback policy is read from config.json only; CLI and environment do not override it.
 FEEDBACK_BOOLEAN_FIELDS = ("soft_start_feedback_reinforcement", "outcome_driven_feedback_deactivation")
 FEEDBACK_RATIO_FIELDS = ("soft_start_feedback_ratio", "confirmation_decay_ratio")
 FEEDBACK_FIELDS = (*FEEDBACK_BOOLEAN_FIELDS, *FEEDBACK_RATIO_FIELDS, "sibling_feedback_normalization")
-CONFIG_FIELDS = (*FIELDS, *FEEDBACK_FIELDS)
+CONFIG_FIELDS = (*FIELDS, *FEEDBACK_FIELDS, "operating_rule_limit")
 
 
 # Before the rename to Neuron Tickets Library (#361) the home, the environment
@@ -74,7 +75,11 @@ def validate_config(value: Any) -> None:
     for name in PATH_FIELDS:
         if name in value and (not isinstance(value[name], str) or not value[name].strip()):
             raise ValueError(f"NTL {name} must be a nonempty path")
-    for name, minimum, maximum in (("port", 1, 65535), ("cuda_device", 0, None)):
+    for name, minimum, maximum in (
+        ("port", 1, 65535),
+        ("cuda_device", 0, None),
+        ("operating_rule_limit", 0, 2**63 - 1),
+    ):
         if name in value:
             number = value[name]
             if (type(number) is not int or number < minimum
@@ -186,6 +191,7 @@ class SharedConfiguration:
     cuda_v2_m3_snapshot: Path | None = None
     cuda_device: int = 0
     feedback: Mapping[str, Any] = field(default_factory=dict, hash=False)
+    operating_rule_limit: int = DEFAULT_OPERATING_RULE_LIMIT
 
     def cuda_identity(self) -> dict[str, Any]:
         if self.cuda_cache is None:
@@ -196,6 +202,11 @@ class SharedConfiguration:
     def feedback_identity(self) -> dict[str, Any]:
         """Service identity entry; empty under the default-off policy so old identities still match."""
         return {"feedback": dict(self.feedback)} if self.feedback else {}
+
+    def operating_rule_identity(self) -> dict[str, int]:
+        if self.operating_rule_limit == DEFAULT_OPERATING_RULE_LIMIT:
+            return {}
+        return {"operating_rule_limit": self.operating_rule_limit}
 
     def engine_config(self) -> Any:
         from .evidence_feedback import EngineConfig
@@ -243,4 +254,7 @@ def resolve_shared(command_line: Any = None, *, environ: Mapping[str, str] | Non
     database = resolve_database(getattr(command_line, "database", None), environ=environment, home=root,
                                 configuration=document)
     return SharedConfiguration(database.path.resolve(), database_source=database.source,
-                               feedback=feedback_settings(document), **values)
+                               feedback=feedback_settings(document),
+                               operating_rule_limit=document.get(
+                                   "operating_rule_limit", DEFAULT_OPERATING_RULE_LIMIT
+                               ), **values)
