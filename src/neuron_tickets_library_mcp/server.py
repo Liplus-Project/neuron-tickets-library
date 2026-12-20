@@ -326,12 +326,13 @@ TICKET_DELETED_OUTPUT = _object(
 TICKET_CATALOGUE_OUTPUT = _object(
     {
         "ticket_id": {"type": "string"},
+        "current_revision": {"type": "integer", "minimum": 1},
         "title": {"type": "string"},
         "state": {"type": "string", "enum": ["active", "archived"]},
         "review_by": _NULLABLE_STRING,
         "owner": _NULLABLE_STRING,
     },
-    ["ticket_id", "title", "state", "review_by", "owner"],
+    ["ticket_id", "current_revision", "title", "state", "review_by", "owner"],
 )
 TICKET_OUTPUT = _object(
     {
@@ -498,7 +499,7 @@ TICKET_WRITE_DESCRIPTION = (
     "omits it, and links other tickets hold to it read back with deleted=true."
 )
 TICKET_LIST_DESCRIPTION = (
-    "List shared tickets as a catalogue (ticket_id, title, state, review_by, owner) without "
+    "List shared tickets as a catalogue (ticket_id, current_revision, title, state, review_by, owner) without "
     "bodies, 20 per page, with the remaining count and next_page. Only active tickets are "
     "listed unless state is archived or all. due=true keeps tickets whose review_by is on or "
     "before as_of (default: today). Sort by newest, updated, review_by, or relevance "

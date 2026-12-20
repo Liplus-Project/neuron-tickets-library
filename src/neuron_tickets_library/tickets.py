@@ -496,6 +496,7 @@ class TicketBoard:
             return {"ticket_id": ticket_id(int(row["ticket_number"])), "deleted": True}
         return {
             "ticket_id": ticket_id(int(row["ticket_number"])),
+            "current_revision": row["current_revision"],
             "title": row["title"],
             "state": row["state"],
             "review_by": row["review_by"],
@@ -634,7 +635,7 @@ class TicketBoard:
             parameters.append(repository)
         clause = f"WHERE {' AND '.join(where)}" if where else ""
         rows = self.store.connection.execute(
-            f"SELECT ticket_number, title, body, state, review_by, owner, updated_at "
+            f"SELECT ticket_number, current_revision, title, body, state, review_by, owner, updated_at "
             f"FROM tickets {clause}",
             parameters,
         ).fetchall()
@@ -732,7 +733,7 @@ class TicketBoard:
         results.sort(key=lambda item: (item[0], item[1]))
         catalogue = {
             number: connection.execute(
-                "SELECT ticket_number, title, state, review_by, owner, deleted_at FROM tickets "
+                "SELECT ticket_number, current_revision, title, state, review_by, owner, deleted_at FROM tickets "
                 "WHERE ticket_number = ?",
                 (number,),
             ).fetchone()
