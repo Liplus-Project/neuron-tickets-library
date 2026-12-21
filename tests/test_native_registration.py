@@ -217,6 +217,9 @@ class NativeRegistrationTest(unittest.TestCase):
         script = base64.b64decode(command[-1]).decode("utf-16-le")
         self.assertIn("FolderBrowserDialog", script)
         self.assertEqual(json.loads(run.call_args.kwargs["env"]["_NTL_REGISTRATION_STATE"]), state)
+        # The result box comes from this process after the window closes, so the window hands it the foreground (#378).
+        self.assertEqual(run.call_args.kwargs["env"]["_NTL_REGISTRATION_PARENT"], str(os.getpid()))
+        self.assertIn("AllowSetForegroundWindow([int]$env:_NTL_REGISTRATION_PARENT)", script)
         cancelled = subprocess.CompletedProcess([], 0, "", "")
         with patch.object(self.registration.subprocess, "run", return_value=cancelled):
             self.assertIsNone(self.registration._show_window(state))

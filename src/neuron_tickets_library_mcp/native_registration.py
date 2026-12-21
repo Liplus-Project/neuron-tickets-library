@@ -451,6 +451,11 @@ $ok.Add_Click({
     return
   }
   $script:result = @{ selected = $selected; project = $path }
+  # This window holds the foreground; hand it to the parent, which shows the result box after this window closes.
+  try {
+    Add-Type -Namespace NtlRegistration -Name Foreground -MemberDefinition '[DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);'
+    [NtlRegistration.Foreground]::AllowSetForegroundWindow([int]$env:_NTL_REGISTRATION_PARENT) | Out-Null
+  } catch { }
   $form.DialogResult = 'OK'
   $form.Close()
 })
@@ -514,7 +519,7 @@ def _window_state() -> dict:
 
 def _show_window(state: dict) -> dict | None:
     encoded = base64.b64encode(_WINDOW_SCRIPT.encode("utf-16-le")).decode("ascii")
-    environment = dict(os.environ, _NTL_REGISTRATION_STATE=json.dumps(state))
+    environment = dict(os.environ, _NTL_REGISTRATION_STATE=json.dumps(state), _NTL_REGISTRATION_PARENT=str(os.getpid()))
     result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", encoded],
                             env=environment, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             text=True, encoding="utf-8", errors="replace", check=False,
