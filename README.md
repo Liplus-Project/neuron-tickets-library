@@ -1,187 +1,152 @@
 <img width="627" height="512" alt="Neuron Tickets Library" src="docs/assets/ntl-readme.png" />
 
-##
-Neuron Tickets Library は、ハイブリッド検索を入口にし、型付き知識グラフへ活性を伝播し、実際に利用されて成功した経路だけを強化する、観測可能な RAG エンジンです。
+# Neuron Tickets Library（NTL）
 
-この MVP は次の縦切りを一つのローカル実行で成立させます。
+NTL は、同じ PC で動く複数の AI セッションが知識を持ち寄って使う、ローカルの図書館です。一件に一つの話題を書いた「チケット」を番号（`NTL-<n>`）で貸し借りし、検索で探し、実際に役立った道筋ほど次から見つけやすくします。
 
-1. 文書ノードと型付きエッジを SQLite に取り込む
-2. BM25 と dense cosine similarity から入口ノードを決める
-3. エッジ重み、事実性、hop decay を使って活性を伝播する
-4. 入口スコアとグラフ活性を統合して順位付けする
-5. 検索 trace と成功利用を別々に記録する
-6. 成功した結果へ至る経路だけを強化する
-7. 同じ query を再検索し、経路の活性変化を説明する
+中身は二つの仕組みを合わせたものです。
 
-## Architecture
+- **ナレッジチケット**: 番号付きで版の履歴を持つ知識カード。目録で一覧し、番号で開き、条件付きで更新します。
+- **検索システム**: キーワード（BM25）と埋め込み（dense）の検索を入口に、種類付きのつながり（グラフ）へ活性を伝えて順位を決めます。どの結果が実際に使われて成功したかを記録し、その結果へ至った経路だけを強めます。
 
-```text
-documents
-   |
-   +--> BM25 -------------------+
-   |                            |
-   +--> dense encoder + cosine -+--> entry score --> seed nodes
-                                                    |
-typed edges + factuality + weight ------------------+
-                                                    |
-                                           activation propagation
-                                                    |
-entry score + graph activation --> ranked results + path explanation
-                                                    |
-                                      explicit success feedback
-                                                    |
-                                reinforce successful path edges only
+データはすべて一つの SQLite ファイル（既定は `~/.ntl/db/knowledge.db`）に入り、AI からは MCP で使います。
+
+## 図書館としての見方
+
+| 図書館 | NTL |
+| --- | --- |
+| 書庫 | 共有データベース（`~/.ntl/db/knowledge.db`）。同じユーザーの AI セッションが同じ一つを使う |
+| 本 | チケット `NTL-<n>`。一件一話題で、本文はその時点の結論。番号は振り直さず、再利用もしない |
+| 目録 | `list_tickets`。本文を含まない一覧を20件ずつ返す。期限・担当・リポジトリで絞り込める |
+| 閲覧 | `get_ticket`。一件を本文つきで開く。`NTL-42@3` のように過去の版も読める |
+| 書き込み・貸出票 | `write_ticket`。読んだ版番号を条件にした更新と、担当の取得・解放 |
+| 貸出（常駐へ上げる） | `write_ticket` で運用ルールの印（`operating_rule: true`）を付ける。印の付いたチケットの番号と題は、MCP に接続するたびに説明文へ載る |
+| 返却（倉庫へ戻す） | 印を外す。説明文からは消えるが、書庫に残り番号で引ける |
+| 除籍 | `archived` にしたチケットを削除する。番号には削除済みの印だけが残る |
+| 書架のつながり | チケット同士の種類付きリンク（`depends_on`、`supersedes` など5種）。`traverse_tickets` でたどる |
+| 司書の検索 | `search`。使われた結果を `record_source_use` / `record_outcome` で知らせると、その道筋が強まる |
+
+見直し日（`review_by`）は貸出期限のようなものですが、日付が来ても自動では何も変えません。`list_tickets` の「期限が来たもの」で拾って見直します。
+
+チケットの要求と合格条件は [共有チケット型ナレッジベースの要求仕様](docs/requirements/shared-ticket-knowledge-base.md) にあります。
+
+## インストール
+
+Python 3.11 以上で動きます。コアは Python 標準ライブラリだけで動き、MCP を使うときだけ `mcp` パッケージ（extra `[mcp]`）が要ります。
+
+### Windows
+
+[Releases](https://github.com/Liplus-Project/neuron-tickets-library/releases) から `NTL-<version>-windows-x64-cpu-setup.exe` を入れます。Python や管理者権限は要りません。NVIDIA GPU で CUDA 検索を使う場合だけ `cuda` 版を選びます。
+
+インストール後、セットアップの完了画面かトレイの「MCP の登録...」で開く画面から、Codex・Claude Code・Claude Desktop に `ntl-shared` を登録します。AI やスクリプトからは引数で登録できます。
+
+```powershell
+NTL.exe --configure-clients --codex --claude-project D:\path\to\project
+NTL.exe --configure-clients --status
 ```
 
-永続化層は次の軸を分離します。
+更新・削除と登録先の詳細は [Windows 版の導入・更新・削除](docs/guides/windows-installation.md) を参照してください。
 
-- `nodes.confidence`: 知識内容に対する確信度
-- `edges.factuality`: 関係が事実である度合い
-- `edges.weight`: 探索経路としての結合強度
-- `activation_state`: 検索時に生じた時間減衰する動的活性
-- `retrievals` / `retrieval_results`: 何が検索されたか
-- `success_feedback` / `success_nodes`: 何が実際に利用され成功したか
-- `nodes.created_at` / `nodes.last_used_at`: node を最初に取り込んだ時刻と、最後に利用され成功した時刻（UNIX 秒）
+### Linux / macOS（venv）
 
-活性が減衰しても、`confidence` と `factuality` は変更されません。検索だけでも `edge.weight` と `last_used_at` は変更されません。
-
-## Terminology
-
-- Entry score: BM25 と dense score を正規化して統合した入口スコア
-- Seed node: entry score 上位の活性伝播開始点
-- Graph activation: seed から重み付きエッジを通って届いた活性の合計
-- Factuality: edge の事実性。学習対象の結合重みとは別の値
-- Trace: query、rank、各スコア、説明経路をまとめた検索記録
-- Success feedback: 利用され成功した node を呼び出し側が明示するイベント
-- Reinforcement: 成功 node の上位説明経路に含まれる edge weight だけを増やす処理
-
-## Setup
-
-Python 3.11 以上を使います。runtime dependency は Python 標準ライブラリだけです。
+システムの Python は PEP 668 によって直接の `pip install` を拒むことがあるので、venv に入れます。
 
 ```bash
-python -m pip install -e .
+git clone https://github.com/Liplus-Project/neuron-tickets-library.git
+cd neuron-tickets-library
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[mcp]'
+```
+
+コマンドは venv の中の `ntlib` / `ntlib-mcp` です。MCP client に登録するときは `.venv/bin/ntlib-mcp` の絶対パスを書くと、venv を有効にしなくても起動できます。トレイと登録画面は Windows 版だけの機能です。
+
+### 開発用
+
+```bash
+python -m pip install -e '.[mcp]'
 python -m unittest discover -s tests -v
 ```
 
-`uv` を使う場合は、repository root で次の一行でも実行できます。
+CI はこの全件実行と `python -m neuron_tickets_library eval` を回します。変更に応じてテストを選ぶ方法は [テスト選択の要件と実行方法](docs/guides/test-suites.md) にあります。`uv` なら `uv run --python 3.11 --with-editable . python -m unittest discover -s tests -v` でも実行できます。
+
+## AI から使う（MCP）
 
 ```bash
-uv run --python 3.11 --with-editable . python -m unittest discover -s tests -v
+ntlib-mcp --database /absolute/path/to/knowledge.db
 ```
 
-### Shared database home
+起動のしかたは三つあります。
 
-optional MCP server は database path を次の優先順位で解決します。
+- 直接 stdio: 上の例。client ごとにプロセスが一つ立ちます。
+- 共有 HTTP（`--http`）: `http://127.0.0.1:8765/mcp/` で待ち受けます。32 文字以上の非公開 base64url token を環境変数 `NTL_MCP_HTTP_BEARER_TOKEN` に置き、client は `Authorization: Bearer <token>` を送ります。
+- `--shared`: stdio を共有 HTTP サービスへ中継し、なければ起動します。複数の AI セッションが一つの本体と一つのデータベースを使います。Windows 版の登録はこの形です。
+
+詳しくは [共有ローカル MCP の接続時起動と停止](docs/guides/shared-local-mcp.md) と [共有ローカル MCP 仕様](docs/specifications/shared-local-mcp.md) を参照してください。端末の外への公開や remote 配置は扱いません。
+
+一般的な MCP client への登録例です。
+
+```json
+{
+  "mcpServers": {
+    "ntl-shared": {
+      "command": "ntlib-mcp",
+      "args": ["--database", "/absolute/path/to/knowledge.db"]
+    }
+  }
+}
+```
+
+### 公開する tool
+
+| 種類 | tool | 用途 |
+| --- | --- | --- |
+| チケット | `write_ticket` | 作成、条件付き更新、担当の取得・解放、運用ルールの印、`archived` の削除。成功時に似たチケットがあれば番号を添える |
+| | `list_tickets` / `get_ticket` / `traverse_tickets` | 目録、一件の閲覧と版の履歴、つながりの探索（読み取りのみ） |
+| 検索 | `search` | ハイブリッド検索とグラフ活性。結果と `trace_id` を返す |
+| | `record_source_use` | 候補を `selected` → `validated` → `used` の順に記録する |
+| | `record_outcome` | 使った結果の後日の評価（`confirmed` / `corrected` / `rolled_back` / `superseded`） |
+| 判断記録 | `write_judgment` | 判断を記録する |
+| | `search_judgments` / `get_judgment` / `traverse_judgments` | 判断を読む。検索の trace や feedback を保存しない |
+| | `read_relation_type_registry` / `write_relation_type_registry` | 判断どうしの関係の種類の登録簿 |
+
+CUDA 検索を有効にした場合は `search_cuda_shortlist` と `update_cuda_shortlist_cache` も加わります。各 tool の schema と説明の正本は [docs/optional-mcp-interface.md](docs/optional-mcp-interface.md) です。
+
+運用ルールの印を付けたチケットは、接続先のデータベースから番号の昇順で最大10件が説明文に載ります。上限は `~/.ntl/config.json` の `operating_rule_limit` で変えられ、`0` で載せません。
+
+### データベースの場所
+
+MCP と CLI は次の順でデータベースを決めます。
 
 1. `--database <path>`
-2. `NTL_DATABASE`
-3. `~/.ntl/config.json` の `database`
+2. 環境変数 `NTL_DATABASE`
+3. `~/.ntl/config.json` の `database`（相対パスは `~/.ntl` 基準）
 4. `~/.ntl/db/knowledge.db`
 
-明示 path と環境変数では `~` を展開し、設定ファイルの相対 path は `~/.ntl` を基準に解決します。旧 `~/.ngrdb/knowledge.db` が存在して未移行の場合、既定 path への解決は拒否されます。全 NTL client と旧トレイを停止してから `python -m neuron_tickets_library_mcp --migrate-home --confirm-stopped` を実行してください。詳細は [shared home 仕様](docs/specifications/shared-home.md) を参照してください。
+file-backed のデータベースは WAL と 5 秒の busy timeout を使い、同じ PC のプロセス間の読み書きを SQLite のトランザクションで直列化します。ネットワークドライブやクラウド同期フォルダは対象外です。詳細は [共通ホーム仕様](docs/specifications/shared-home.md) を参照してください。
 
-したがって、同じ端末・同じユーザーで動く複数の AI client は、client 固有 directory ではなく user-owned な既定 database を共有できます。明示 path は従来どおり利用でき、core library の `NeuronTicketsLibrary()` と `SQLiteStore()` は引き続き `:memory:` が既定です。file-backed database は WAL と 5 秒の bounded busy timeout を使い、local process 間の read/write contention を SQLite transaction で直列化します。network drive、cloud sync、remote deployment はこの保証範囲に含みません。
-
-別の場所にある既存 database は自動移動しません。旧 `~/.ngrdb` の移行には上記の `--migrate-home` を使います。それ以外の source は、destination と backup を明示し、既存 output を上書きしない一回性 migration でコピーできます。
-
-```powershell
-python tools/migrate_database.py `
-  --source C:\path\to\existing\knowledge.db `
-  --destination ~/.ntl/db/knowledge.db `
-  --backup C:\path\to\backups\knowledge.before-shared-home.db
-```
-
-migration は source の integrity を確認し、SQLite backup API で backup と destination を作成して両方を再検証します。既存 destination または backup がある場合は、何も上書きせず停止します。
-
-## 名前の変更（Neuron Graph RAG から）
-
-v0.5.0 で名前を Neuron Graph RAG（NGR）から Neuron Tickets Library（NTL）に変えました。コマンドは `ntlib` / `ntlib-mcp`（正式名 `neuron-tickets-library` / `neuron-tickets-library-mcp`）、Python package は `neuron_tickets_library` / `neuron_tickets_library_mcp` です。旧名からの移行は次のとおりです。
-
-- データの場所 `~/.ngr` は `~/.ntl` へ一度だけ移ります。共有 MCP（`--shared`）などの起動時に、旧 NGR の client とトレイが止まっていれば自動で移り、動いていれば停止を求めて止まります。`--migrate-home --confirm-stopped` でも移せます。
-- 環境変数は `NTL_*` です。移行期間は `NTL_*` が無いときに旧 `NGR_*` も読みます。
-- MCP サーバー名は `ntl-shared` です。Windows ではトレイの「MCP の登録...」（またはインストール完了画面）で開く日本語の登録画面が、旧 `ngr-shared` の登録をバックアップしてから `ntl-shared` に置き換えます。AI からは `NTL.exe --configure-clients --codex --claude-project <DIR>` のように引数で登録できます。
-- チケット ID は `NTL-<n>` です。既存 database の `NGR-<n>` 参照は最初に開いたときに一度だけ書き換わり、移行期間は `NGR-<n>` でも引けます。
-- 契約文字列は `ntl.` / `ntl-` で始まる名前になりました。旧 `ngr.mcp.feedback/v1` と `ngr-judgment-graph/v1`・`/v2` も受け付けます。
-
-## Vertical slice demo
+別の場所にある既存のデータベースは自動では動かしません。上書きせずに一回だけコピーするには次を使います。source の整合性を確かめ、SQLite の backup API で backup と destination を作り、両方を再検証します。既存の destination か backup があれば何も書かずに止まります。
 
 ```bash
-ntlib demo
+python tools/migrate_database.py \
+  --source /path/to/existing/knowledge.db \
+  --destination ~/.ntl/db/knowledge.db \
+  --backup /path/to/backups/knowledge.before-shared-home.db
 ```
 
-永続化結果も確認する場合:
+## コマンドライン（`ntlib`）
 
-```bash
-ntlib demo --db demo.db
-```
+| コマンド | 内容 |
+| --- | --- |
+| `ntlib list-tickets [--due] [--state ...] [--owner ...]` | 目録を JSON で出す（読み取りのみ。MCP の `list_tickets` と同じ絞り込み） |
+| `ntlib expire-nodes --older-than-days 90 [--dry-run]` | 一定日数使われていない検索ノードを、明示したときだけ消す |
+| `ntlib demo [--db demo.db]` | 検索 → 成功の記録 → 経路の強化 → 再検索を一回の実行で見せる |
+| `ntlib eval` | 5 文書・3 query の小さな corpus で、グラフなしの検索とグラフつき検索の順位を比べる |
+| `ntlib benchmark --fixture ... --gold ...` | 固定した実 corpus の benchmark を回す |
 
-JSON 出力には次が含まれます。
+`expire-nodes` の期限は最後に成功して使われた時刻（未使用なら取り込んだ時刻）から数え、検索に当たっただけでは延びません。チケットと判断記録は対象外です。詳しい条件は [docs/requirements.md](docs/requirements.md) にあります。`eval` と `benchmark` は機構の確認用で、一般的な検索品質を示すものではありません（[観測記録](docs/real-corpus-benchmark.md)）。
 
-- feedback 前後の target rank と graph activation
-- target の entry score と伝播経路
-- 強化された edge の旧 weight と新 weight
-- retrieval record 数と success feedback record 数
-
-demo は `implementation` node が利用され成功したと申告します。最も寄与した `policy -> decision -> implementation` 経路だけが強化され、再検索時の説明に新しい edge weight が現れます。
-
-## Node expiry
-
-Li+ の Knowledge 層 Tier 2（エージェント間で共有するローカルの棚）として使うため、最後に利用されてから一定日数が過ぎた node を消せます。自動では消しません。明示したときだけ実行します。
-
-```bash
-# 消える node を確かめる（削除しない）
-ntlib expire-nodes --older-than-days 90 --dry-run
-
-# 実際に消す
-ntlib expire-nodes --older-than-days 90 --database ~/.ntl/db/knowledge.db
-```
-
-`--database` を省くと、MCP server と同じく `NTL_DATABASE`、設定ファイル、shared database home の順で解決します。存在しない database は作らずにエラーにします。
-
-- 期限は `last_used_at` から数えます。一度も利用されていない node は `created_at` から数えます。
-- `last_used_at` が進むのは、成功した利用を記録したときだけです（`record_success`、`record_source_use` の `used`、soft-start / evidence quorum の success feedback。confirmed-only でも `used` で進みます）。検索に当たっただけでは進みません。古い時刻の feedback で巻き戻ることもありません。
-- 削除は一つの SQLite transaction（`BEGIN IMMEDIATE`）で行います。途中で失敗したら全体を戻します。
-- node を消すと、その edge、activation、retrieval result、source-use、success / outcome の node 記録、edge に紐づく feedback 記録も cascade で消えます。BM25 と dense は検索のたびに `nodes` から計算するので、消した node はどちらの入口にも残りません。
-- judgment の node は対象外です。judgment は archive / hard delete の lifecycle で扱います。
-- library からは `rag.expire_unused_nodes(90, dry_run=True)` で呼べます。CPU / CUDA shortlist cache を attach している engine では、消した node を cache からも取り除きます。attach していない別 process の shortlist cache は、次の検索で stale として止まるので、`update_cache` で同期してください。
-
-既存の database は開いたときに列を追加します。追加前からある node と、列を書かない古い writer が入れた node の `created_at` は、そのとき開いた時刻で埋めます。そのため既存の node は、移行した時点から期限を数え始めます。
-
-## Minimal eval
-
-```bash
-ntlib eval
-```
-
-同じ 5 文書 corpus と 3 query に対して、次を比較します。
-
-- `baseline_hybrid`: graph weight を 0 にした BM25 + dense retrieval
-- `graph_rag`: 一つの入口 node から最大 2 hop 伝播する graph-integrated retrieval
-
-指標は mean reciprocal rank、hit at 3、baseline より expected node の rank が改善した query 数です。この eval は品質ベンチマークではなく、graph 経路が baseline と異なる順位信号を生むことを検証する最小 smoke test です。
-
-## D1 real-corpus fixture
-
-`tests/fixtures/d1_liplus_wiki.json` は github-rag-mcp の本番 D1 から read-only で取得した決定論的な小 fixture です。`diff` と `wiki_doc` の時系列 metadata、Decision Structure の `mention` edge、検索、graph activation、success feedback を統合テストで再現します。
-
-取得 tool は D1 の単一 `SELECT / WITH` だけを許可し、Wrangler が `rows_written=0` を返したことを query ごとに検証します。認証、再取得、schema fingerprint、coverage、既知 gap、完全性の限界は [docs/d1-corpus-fixture.md](docs/d1-corpus-fixture.md) を参照してください。
-
-## Real-corpus benchmark
-
-`tests/fixtures/d1_liplus_benchmark.json` と `.gold.json` は、12 wiki node の connected fixture と、結果を見る前に固定した 12 query（direct lookup / relation / negative control 各4件）です。
-
-```bash
-ntlib benchmark \
-  --fixture tests/fixtures/d1_liplus_benchmark.json \
-  --gold tests/fixtures/d1_liplus_benchmark.gold.json
-```
-
-同一 corpus・encoder・query 上の baseline / graph の MRR、Hit@3、rank delta に加え、one-hop / two-hop の説明経路と success feedback の局所性を検査します。品質結果は CI 合格条件にせず、固定 JSON と [観測記録](docs/real-corpus-benchmark.md) に支持・不支持・判定不能をそのまま残します。
-
-初回観測では relation 改善と説明経路・feedback isolation は支持されましたが、negative control の2件が悪化したため非対象の過剰押し上げ仮説は不支持でした。詳細値と適用限界は観測記録を参照してください。
-
-## Public API
+## Python から使う
 
 ```python
 from neuron_tickets_library import NeuronTicketsLibrary
@@ -213,161 +178,64 @@ with NeuronTicketsLibrary("knowledge.db") as rag:
     rag.record_success(trace.trace_id, ["pr-42"])
 ```
 
-特定データ源の model は公開 API に含みません。GitHub、Decision Structure、Graphify などは、`add_document` と `add_edge` を呼ぶ将来の adapter として追加できます。
+`NeuronTicketsLibrary()` の既定は `:memory:` です。既定の dense encoder は依存なしで再現できる feature hashing で、意味の近さは測りません。実運用では `NeuronTicketsLibrary("knowledge.db", dense_encoder=my_encoder)` で差し替えます（同じ encoder は常に同じ次元数を返す必要があります）。多言語の意味検索、CPU / CUDA の shortlist 検索は [利用・運用](docs/guides/README.md) の各ガイドを参照してください。
 
-GitHub の最小 read-only adapter 候補は、coreへGitHub clientを持ち込まず、固定snapshotをlocal indexへ接続する形で検証しています。[github-rag-mcp replacement compatibility spike](docs/github-rag-mcp-replacement-compatibility.md) は、public repository一つの取得、保存済み `search` capture との比較、one-document update follow-upだけを扱います。committed observation は github-rag-mcp の最小 doc 検索 path の候補に限り、production serviceやMCP replacementを主張するものではありません。
+## 検索のしくみ
 
-既定 dense encoder は依存なしで再現可能な feature hashing です。実運用の埋め込みは callable を差し替えます。
-
-```python
-def my_encoder(text: str) -> list[float]:
-    ...
-
-rag = NeuronTicketsLibrary("knowledge.db", dense_encoder=my_encoder)
+```text
+documents
+   |
+   +--> BM25 -------------------+
+   |                            |
+   +--> dense encoder + cosine -+--> entry score --> seed nodes
+                                                    |
+typed edges + factuality + weight ------------------+
+                                                    |
+                                           activation propagation
+                                                    |
+entry score + graph activation --> ranked results + path explanation
+                                                    |
+                                      explicit success feedback
+                                                    |
+                                reinforce successful path edges only
 ```
 
-同じ encoder 呼び出し内で常に同じ次元数を返す必要があります。
+- 入口スコア（BM25 と dense を正規化して合わせたもの）の上位から、種類付きの有向 edge をたどって活性を伝えます。edge の結合の強さ（`weight`）と事実性（`factuality`）は別の値で、hop ごとに減衰します。
+- 各結果は、各スコアと、どの seed からどの edge を通って届いたかの説明を持ちます。
+- 検索しただけでは何も強まりません。呼び出し側が「この結果を使って成功した」と明示したときだけ、その結果へ最も寄与した経路の `weight` を上げます。ノードの内容への確信度（`confidence`）と `factuality` は変えません。
 
-## Optional MCP interface
+`search_channels()` は、BM25 だけの順位と関係（グラフ）だけの順位を別々の列で返します。feedback を安定させる opt-in の設定（evidence quorum、sibling normalization、confirmed-outcome reinforcement など）は既定では無効です。それぞれの仕組みと評価は次の文書にあります。
 
-local SQLite database を MCP 対応 AI へ接続する optional adapter は、直接 stdio、共有ローカル Streamable HTTP、共有サービスに中継する `--shared` stdio を提供します。MCP SDK は core の必須依存に含まれません。
+- [MCP feedback 安定化設定](docs/mcp-feedback-stabilization-settings.md)
+- [Evidence-gated local feedback reinforcement](docs/evidence-gated-local-feedback-reinforcement.md)
+- [Confirmed-outcome feedback reinforcement](docs/confirmed-outcome-feedback-reinforcement.md)
+- [Outcome-driven feedback deactivation](docs/outcome-driven-feedback-deactivation.md)
+- [Sibling relation feedback normalization](docs/sibling-relation-feedback-normalization.md)
 
-```bash
-pip install -e '.[mcp]'
-ntlib-mcp --database /absolute/path/to/knowledge.db
-```
+## 旧名 Neuron Graph RAG（NGR）からの移行
 
-同じ adapter は SQLite 正本の判断を読む専用 tool `search_judgments`、`get_judgment`、`traverse_judgments` も公開します。これらは通常 `search` と異なり retrieval trace、activation、feedback を保存せず、read-only です。例えば `search_judgments` の `repository` には `liplus-language` や `neuron-graph-rag`（改名前に記録された namespace）の namespace を指定でき、archived judgment は `include_archived=true` を明示した時だけ検索・探索対象に入ります。接続先は workspace 固有 path を commit せず、上記の `/absolute/path/to/knowledge.db` を各 client の絶対 path へ置き換えます。
+v0.5.0 で名前を NGR から NTL に変えました。コマンドは `ntlib` / `ntlib-mcp`（正式名 `neuron-tickets-library` / `neuron-tickets-library-mcp`）、Python package は `neuron_tickets_library` / `neuron_tickets_library_mcp` です。
 
-上の例は直接 stdio です。`ntlib-mcp --http` は既定で `http://127.0.0.1:8765/mcp/` に bind し、32 文字以上の非公開 base64url token を環境変数 `NTL_MCP_HTTP_BEARER_TOKEN` に要求します。HTTP client は `Authorization: Bearer <token>` を送ります。`--shared` は同じ token を使って共有 HTTP サービスへ stdio を中継します。token の管理は利用者の責任です。詳細は [共有ローカル MCP 仕様](docs/specifications/shared-local-mcp.md) を参照してください。Wiki 自動生成、共有フォルダ同期、remote / on-prem 配置は含みません。
+- データの場所 `~/.ngr` は `~/.ntl` へ一度だけ移ります。共有 MCP（`--shared`）などの起動時に、旧 NGR の client とトレイが止まっていれば自動で移り、動いていれば停止を求めて止まります。`python -m neuron_tickets_library_mcp --migrate-home --confirm-stopped` でも移せます。それより古い `~/.ngrdb` も同じコマンドで移します。
+- 環境変数は `NTL_*` です。`NTL_*` がないときは旧 `NGR_*` も読みます。
+- MCP サーバー名は `ntl-shared` です。Windows の登録画面は、旧 `ngr-shared` の登録をバックアップしてから置き換えます。
+- チケット ID は `NTL-<n>` です。既存のデータベースにある `NGR-<n>` の参照は最初に開いたときに一度だけ書き換わり、`NGR-<n>` でも引けます。
+- 契約文字列は `ntl.` / `ntl-` で始まります。旧 `ngr.mcp.feedback/v1` と `ngr-judgment-graph/v1`・`/v2` も受け付けます。
 
-[共有ローカル MCP の要求仕様](docs/requirements/shared-local-mcp.md)で、動作の合格条件と確認方法を参照できます。
+## 限界
 
-同じ adapter は、同じ PC のセッションが共有するチケット（`NTL-<n>`）を扱う `write_ticket`、`list_tickets`、`get_ticket`、`traverse_tickets` も公開します。一覧は本文なしの目録を20件ずつ返し、本文は `get_ticket` で一件ずつ開きます。詳細は[共有チケット型ナレッジベースの要求仕様](docs/requirements/shared-ticket-knowledge-base.md)を参照してください。
+- 同じ PC・同じ OS ユーザーで使う前提です。チケットの書き手や担当の名前は自己申告で、認証された身元ではありません。HTTP は token を知るプロセスなら誰でも書き込めます。
+- 分散した取り込みや高い並行書き込みは扱いません。
+- 既定の dense encoder は学習済みの意味埋め込みではありません。
+- edge は有向です。逆向きにたどるなら逆向きの edge を登録します。
+- 成功の判定は自動化しません。呼び出し側が使ったノードを明示します。
+- グラフの伝播は決定論的な重み付き探索で、GNN の学習ではありません。
 
-To opt one local stdio server into the evaluated stabilization settings, pass both feedback options explicitly:
+## 文書
 
-```bash
-ntlib-mcp \
-  --database /absolute/path/to/knowledge.db \
-  --relation-feedback-evidence-quorum 3 \
-  --sibling-feedback-normalization 1.0
-```
-
-The CLI defaults remain quorum `1` and sibling normalization `0.0`. Invalid values are rejected before the database is opened. With positive sibling normalization, the MCP search tool returns the relation channel so feedback has the provenance required for local normalization; the default `0.0` path remains the existing hybrid search. The `3` / `1.0` command configures only that server process; it does not change library defaults, legacy engine/storage contracts, or establish production adoption.
-
-confirmed outcome を唯一の正の trigger とする diminishing candidate も process 単位で明示 opt-in できます。flag と decay ratio は必ず組にし、既存の q3/s1 設定と default は変更しません。
-
-```bash
-ntlib-mcp \
-  --database /absolute/path/to/knowledge.db \
-  --confirmed-outcome-reinforcement \
-  --confirmation-decay-ratio 0.5 \
-  --sibling-feedback-normalization 1.0
-```
-
-一般的な MCP client では次のように登録します。
-
-```json
-{
-  "mcpServers": {
-    "neuron-tickets-library": {
-      "command": "ntlib-mcp",
-      "args": [
-        "--database", "/absolute/path/to/knowledge.db",
-        "--relation-feedback-evidence-quorum", "3",
-        "--sibling-feedback-normalization", "1.0"
-      ]
-    }
-  }
-}
-```
-
-利用順序は `search` で得た `trace_id` と候補を保持し、実際の判断過程に合わせて `selected` → `validated` → `used` を `record_source_use` へ送ります。既定 policy では新規 `used` が credited edge の独立 evidence を記録し、設定 quorum 到達時に bounded reinforcement を発火します。confirmed-only candidate 有効時は `used` まで weight を変更せず、後から `record_outcome` へ送った独立 `confirmed` だけが初回 multiplier `1.0`、後続 geometric decay で保存済み relation path を強化します。`corrected`、`rolled_back`、`superseded` は既定 policy と confirmed-only policy のどちらでも weight を変更しません。
-
-三つの tool の schema、model-facing description、trace retention、failure code の正本は [docs/optional-mcp-interface.md](docs/optional-mcp-interface.md) です。HTTP の loopback と Bearer 認証の範囲は [共有ローカル MCP 仕様](docs/specifications/shared-local-mcp.md) を参照してください。remote deployment は含みません。
-
-## Independent retrieval channels
-
-`search_channels(query, limit=...)`は既存`search()`を変更せず、同一queryへ二つの独立した候補列を返します。
-
-- `lexical`: BM25だけの順位。graph pathを保存しない
-- `relation`: BM25+dense entryをseed選択にだけ使い、anchored edge-only graph activationだけで順位付けする
-- 各laneは独立`trace_id`を持ち、`agreement_node_ids`は両方へ現れたnodeを示す
-- cross-lane final score、combined rank、single winnerは返さない
-
-```python
-channels = rag.search_channels("How are these decisions related?", limit=5)
-for hit in channels.lexical.hits:
-    print("lexical", hit.explain())
-for hit in channels.relation.hits:
-    print("relation", hit.explain())
-
-# lexical traceならedge不変、relation traceなら保存済みpathだけを強化する
-rag.record_success(channels.relation.trace_id, ["related-node"])
-```
-
-callerは両laneを検査し、下流判断で実際に使用したlaneの`trace_id`と`node_id`をfeedbackへ渡します。channel文字列を後から自己申告せず、保存済みtrace provenanceがreinforcement有無を決めます。
-
-Evidence-gated local feedback reinforcementは、credited edgeごとに異なるsuccess traceを永続evidenceとして数え、設定quorum到達後だけ既存bounded updateを一回ずつ適用するopt-in candidateです。`neuron_tickets_library.evidence_feedback` のclassから明示的に利用し、package rootと`.engine`のlegacy class identityは変更しません。既定quorumは`1`で現行動作を保ち、`2`以上では到達前のweightとsame-source siblingを変更しません。core / MCP receiptはcount、quorum、activationを返します。詳細は[Evidence-gated local feedback reinforcement](docs/evidence-gated-local-feedback-reinforcement.md)を参照してください。
-
-Confirmed-outcome feedback reinforcementは、同じ candidate class の `confirmed_outcome_reinforcement=True` と明示 `confirmation_decay_ratio` で有効にします。`used` は履歴だけを保存し、relation trace 上で used となった node の一意な credited path を、独立 `confirmed` outcome ごとに減衰強化します。count、multiplier、actual delta、credited path は core / MCP receipt で同じ形に写され、SQLite restart 後も継続します。mechanics は default 採用や q3/s1 との優位性を主張しません。詳細は[Confirmed-outcome feedback reinforcement](docs/confirmed-outcome-feedback-reinforcement.md)を参照してください。
-
-Soft-start feedback reinforcementは、`soft_start_feedback_reinforcement=True`、`soft_start_feedback_ratio`、`confirmation_decay_ratio` を明示する別の default-off candidate です。credited relation edge の最初の新規 `used` は通常 bounded update の一部だけを provisional に適用し、最初の独立 `confirmed` が残りを補完します。後続 confirmation は既存 geometric decay に従い、same-source sibling normalization は `used` ではなく各 confirmation の actual delta だけへ適用します。confirmed-only candidate、hard quorum と同時には有効化できず、既存 q1/s0、q3/s1、confirmed-only、凍結評価 artifact と default fingerprint は変更しません。詳細は[Confirmed-outcome feedback reinforcement](docs/confirmed-outcome-feedback-reinforcement.md#soft-start-successor-candidate)を参照してください。
-
-Outcome-driven feedback deactivationは、soft-startへ `outcome_driven_feedback_deactivation=True` を追加した時だけ有効になるdefault-off candidateです。保存済みtrace / credited pathへ帰属できる`corrected`と`rolled_back`は、credited加算と同じcontributionのsame-source sibling normalizationを一体で正確に戻します。`superseded`はedgeと証拠を削除せずdormantにし、同じ保存済みpathの後続`confirmed`で再活性化します。lexical、zero-hop、別source、uncredited failure、基礎weight以下へのpunitive updateは変更しません。mechanicsとresult-free snapshot protocolだけを先にfreezeし、観測はmerge後のsuccessor Issueへ分離します。詳細は[Outcome-driven feedback deactivation](docs/outcome-driven-feedback-deactivation.md)を参照してください。
-
-## Explanation model
-
-各 `SearchHit` は次の情報を保持します。
-
-- sparse score
-- dense score
-- entry score
-- raw graph activation
-- normalized graph activation
-- raw / normalized BM25 score
-- raw / normalized dense score
-- competition前後のentry anchor
-- final score
-- seed node
-- zero-hop / graph path種別
-- entry / positive graph rank
-- entry / graph fusion componentとfusion strategy
-- path contribution
-- path 上の edge type、weight、factuality
-
-伝播は path 内の node 再訪を禁止し、`max_hops` と `max_propagation_expansions` で上限を設けます。同一 node に複数経路が到達した場合は活性を合算し、説明には寄与上位の経路を残します。
-
-## Limits
-
-- 既定 dense encoder は learned semantic embedding ではありません。意味検索品質が必要な環境では差し替えが必要です。
-- SQLite を使う local MVP です。同一端末・同一ユーザーの bounded な複数 process contention は WAL と busy timeout で扱いますが、分散 ingestion や高並行 write は扱いません。
-- edge は有向です。逆方向探索が必要なら逆 edge を明示的に登録します。
-- 成功判定は自動化しません。呼び出し側が利用 node を明示します。
-- reinforcement は credit assignment の最小実装として、成功結果の最大寄与経路を選びます。
-- graph propagation は決定論的な重み付き探索であり、GNN 学習ではありません。
-- eval corpus は機構確認用の小規模 fixture であり、一般的な retrieval 品質を保証しません。
-- real-corpus benchmark も learned semantic embedding ではない現行 MVP 構成だけを評価し、Li+ D1 は損失あり snapshot であるため一般的な corpus / embedding 品質へ外挿できません。
-
-受け入れ要件の詳細は [docs/requirements.md](docs/requirements.md) にあります。
-
-### ノードの書き手と出典
-
-既存のPython APIで、任意の `metadata.node_provenance` を指定できます。
-
-```python
-rag.add_document("decision-311", "共有ノードの根拠", metadata={
-    "node_provenance": {
-        "writer": "Luna",
-        "source_refs": ["https://github.com/Liplus-Project/neuron-tickets-library/issues/311"],
-    },
-})
-```
-
-objectのキーは `writer` と `source_refs` の2つです。writerは非空文字列の自己申告で、認証済み身元ではありません。source_refsは1件以上のHTTPS GitHub issue/PR URLの配列で、`/issues/123` または `/pull/123` の形（末尾 `/` は任意、query/fragmentは不可）とし、URLの存在確認はしません。不正入力、null、空objectは保存前に拒否します。
-
-再取り込みでキーを省略すると、既存のnode_provenanceだけを原子的に保持します。有効objectを明示すると全体を置換し、他のmetadataは従来どおり置換します。返却ノードもその書込みの保存内容を返します。created_at / last_used_atは保持し、既存judgmentのmetadata.provenanceの契約は変更せず、旧ノードへの推測補完は行いません。新しいDB列や取り込みMCP toolは追加せず、既存MCP通常/CUDA検索のmetadataに出典を返します。
+- [文書索引](docs/README.md)（製品仕様・利用と運用・設計・実験と観測・意思決定）
+- [受け入れ要件](docs/requirements.md)
+- [セキュリティ](SECURITY.md)
 
 ## License
 
