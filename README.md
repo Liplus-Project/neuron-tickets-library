@@ -48,9 +48,11 @@ NTL.exe --configure-clients --status
 
 更新・削除と登録先の詳細は [Windows 版の導入・更新・削除](docs/guides/windows-installation.md) を参照してください。
 
-### Linux / macOS（venv）
+インストーラーを使わず、Python でチケットだけを軽く使うなら、次の venv の手順が Windows でも動きます。
 
-システムの Python は PEP 668 によって直接の `pip install` を拒むことがあるので、venv に入れます。
+### Linux / macOS（venv）: チケットだけの軽い入れ方
+
+検索用のモデルも torch も入りません。venv 全体で 60〜80 MB ほどです。システムの Python は PEP 668 によって直接の `pip install` を拒むことがあるので、venv に入れます。
 
 ```bash
 git clone https://github.com/Liplus-Project/neuron-tickets-library.git
@@ -61,6 +63,17 @@ python -m pip install -e '.[mcp]'
 ```
 
 コマンドは venv の中の `ntlib` / `ntlib-mcp` です。MCP client に登録するときは `.venv/bin/ntlib-mcp` の絶対パスを書くと、venv を有効にしなくても起動できます。トレイと登録画面は Windows 版だけの機能です。
+
+Windows（PowerShell）では、clone したフォルダで次を実行します。コマンドは `.venv\Scripts\ntlib-mcp.exe` です。
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -e '.[mcp]'
+```
+
+この入れ方でも、下の表の MCP tool はすべて動きます。チケットを言葉で探すときは `list_tickets` の `query` を使います。`search` はチケットを対象にせず、文書も判断記録もないデータベースでは `empty_corpus` を返します。
+
+モデルを使う検索（[多言語の意味検索](docs/guides/semantic-retrieval.md)、[CPU](docs/guides/cpu-shortlist-retrieval.md) / [CUDA](docs/guides/cuda-shortlist-retrieval.md) の shortlist 検索）は、足りないパッケージの名前を出して止まります。使うときは各ガイドの手順で足します。
 
 ### 開発用
 
