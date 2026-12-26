@@ -581,5 +581,5 @@ MCP であることだけを理由に別 repository へ分離しない。次の�
 
 通常の `search` と `search_cuda_shortlist` は、Pythonの `add_document` で保存した任意の `metadata.node_provenance` を、そのままhitのmetadataに返す。
 例: `{"node_provenance": {"writer": "Luna", "source_refs": ["https://github.com/Liplus-Project/neuron-tickets-library/issues/311"]}}`。
-writerは自己申告で認証済み身元ではなく、URLの存在確認も行わない。入力形式は [README](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/README.md#ノードの書き手と出典) と [requirements](requirements.md) を参照する。
+writerは自己申告で認証済み身元ではなく、URLの存在確認も行わない。入力形式は [requirements](requirements.md) の要件1を参照する。
 再取り込み時のキー省略は既存出典のみ保持し、有効objectの明示で全体置換する。null/空objectによる削除は拒否する。新しい取り込みtool、検索フィルター、全編集履歴は提供しない。
