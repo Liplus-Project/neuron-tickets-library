@@ -76,6 +76,7 @@ verdict: passed
 2. そのコミットの `packaging/windows/release-version.txt` から版を読み、タグを `v<version>` とする。そのタグも、そのタグの Release（draft を含む）もまだ無いこと。
 3. そのコミットで `main` の `workflow_dispatch`（`publish_artifacts=true`）として成功した `windows-package.yml` の run のうち、`ntl-windows-cpu` と `ntl-windows-cuda` の両 artifact を持つ最も新しいものを取る。artifact の保存期間（90 日）が過ぎていれば止める。
 4. 両 artifact を取得し、検証 job と同じ照合（`release-version.txt` の版、両 manifest、EXE の実 SHA-256・size、`.sha256`）を行ってから、各 EXE の SHA-256 を受入の記録の `cpu` / `cuda` と照らす。
-5. 候補のコミットに新しいタグを付けた draft Release を作り、両 EXE と各 `.sha256` の 4 ファイルを添付する。添付後の asset の digest が記録と同じことを確かめてから公開し、Latest にする。途中で止まった場合は、この run が作った draft を削除する。
+5. 下書きを作る直前に、候補コミットの `.github/workflows/` にある全ファイルが既定ブランチにも同じパス・内容であることを確かめる。候補にしかないファイルや中身が違うファイルがあれば、パスを表示して止まり、候補を既定ブランチの新しいコミットに取り直して実機の受入確認をやり直すよう案内する。既定ブランチにだけあるファイルは検査を通る。GitHub の公開 API は、既定ブランチと比べてワークフローを追加・変更するコミットに対し、`GITHUB_TOKEN` でのリリース作成を拒む。[GitHub REST API の Create a release](https://docs.github.com/en/rest/releases/releases#create-a-release)
+6. 候補のコミットに新しいタグを付けた draft Release を作り、両 EXE と各 `.sha256` の 4 ファイルを添付する。添付後の asset の digest が記録と同じことを確かめてから公開し、Latest にする。途中で止まった場合は、この run が作った draft を削除する。
 
 コード署名（#268）が入るまでは、照らして出す一式はインストーラーと `.sha256` である。署名は候補のコミットの CI で実機確認の前に付け、署名ファイルも同じ道で照らしてから添付する。署名鍵を使うジョブは `main` 上の候補に絞る。

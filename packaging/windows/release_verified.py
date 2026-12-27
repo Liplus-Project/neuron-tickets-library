@@ -163,6 +163,32 @@ def tag_absent(gh: Gh, repo: str, tag: str) -> None:
         fail(f"a release (or draft) for {tag} already exists")
 
 
+def workflow_files(gh: Gh, repo: str, ref: str) -> dict[str, str]:
+    tree = _json(gh, "api", f"repos/{repo}/git/trees/{quote(ref, safe='')}?recursive=1")
+    if tree["truncated"]:
+        fail(f"the file list at {ref} is incomplete, so its workflow files cannot be compared")
+    return {
+        entry["path"]: entry["sha"]
+        for entry in tree["tree"]
+        if entry["type"] == "blob" and entry["path"].startswith(".github/workflows/")
+    }
+
+
+def check_workflows(gh: Gh, repo: str, commit: str) -> None:
+    """Check the workflow files that the candidate adds or modifies relative to the default branch."""
+    branch = _json(gh, "api", f"repos/{repo}")["default_branch"]
+    candidate = workflow_files(gh, repo, commit)
+    current = workflow_files(gh, repo, f"refs/heads/{branch}")
+    differing = sorted(path for path, sha in candidate.items() if current.get(path) != sha)
+    if differing:
+        fail(
+            f"the candidate {commit} has workflow files that differ from {branch} or are missing on it: "
+            f"{', '.join(differing)}. GITHUB_TOKEN cannot create a release at this commit. "
+            f"Choose a newer commit on {branch} as the candidate, verify its installers again on a real device, "
+            "and rerun this workflow with the new acceptance record"
+        )
+
+
 def release(gh: Gh, repo: str, work_dir: Path, record: str, log=print) -> dict:
     rec = read_record(gh, repo, **read_input(record))
     commit = rec["commit"]
@@ -195,7 +221,10 @@ def release(gh: Gh, repo: str, work_dir: Path, record: str, log=print) -> dict:
         files.append((directory / name, rec["sha256"][flavor]))
         files.append((directory / f"{name}.sha256", None))
 
-    # 4. Draft on a new tag at the commit, attach every file, then publish as Latest.
+    # 4. Read the default branch just before creating the draft.
+    check_workflows(gh, repo, commit)
+
+    # 5. Draft on a new tag at the commit, attach every file, then publish as Latest.
     marker = work_dir / MARKER
     created = _json(
         gh, "api", "--method", "POST", f"repos/{repo}/releases",
