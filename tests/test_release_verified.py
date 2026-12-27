@@ -16,6 +16,9 @@ import release_verified as rv  # noqa: E402
 REPO = "owner/ntl"
 COMMIT = "a" * 40
 VERSION = "0.6.0"
+DEFAULT_BRANCH = "release/trunk"
+RELEASE_WORKFLOW = ".github/workflows/release.yml"
+PACKAGE_WORKFLOW = ".github/workflows/windows-package.yml"
 
 
 def installer(flavor: str) -> bytes:
@@ -46,6 +49,9 @@ class FakeGh:
         self.artifacts = {7: [{"name": "ntl-windows-cpu", "expired": False},
                               {"name": "ntl-windows-cuda", "expired": False}]}
         self.downloads: dict[str, bytes] = {}
+        self.candidate_workflows = {RELEASE_WORKFLOW: "release-blob", PACKAGE_WORKFLOW: "package-blob"}
+        self.default_workflows = self.candidate_workflows.copy()
+        self.truncated_default_tree = False
         self.created: dict | None = None
         self.uploaded: list[str] = []
         self.published = False
@@ -71,6 +77,16 @@ class FakeGh:
             return b""
         target = next(a for a in args[1:] if a.startswith(("repos/", "https://uploads.")))
         method = args[args.index("--method") + 1] if "--method" in args else "GET"
+        if target == f"repos/{REPO}":
+            return json.dumps({"default_branch": DEFAULT_BRANCH}).encode()
+        candidate_tree = f"repos/{REPO}/git/trees/{COMMIT}?recursive=1"
+        default_tree = f"repos/{REPO}/git/trees/refs%2Fheads%2Frelease%2Ftrunk?recursive=1"
+        if target in (candidate_tree, default_tree):
+            candidate = target == candidate_tree
+            workflows = self.candidate_workflows if candidate else self.default_workflows
+            tree = [{"path": path, "type": "blob", "sha": sha} for path, sha in workflows.items()]
+            tree.append({"path": "README.md", "type": "blob", "sha": f"readme-{candidate}"})
+            return json.dumps({"tree": tree, "truncated": not candidate and self.truncated_default_tree}).encode()
         if target == f"repos/{REPO}/issues/comments/1":
             return json.dumps(self.comment).encode()
         if target == f"repos/{REPO}/issues/9":
@@ -136,6 +152,37 @@ class ReleaseVerifiedTest(unittest.TestCase):
     def test_rejects_hash_mismatch_and_deletes_nothing_published(self) -> None:
         self.gh.downloads["cuda"] = b"rebuilt"
         self._rejects("the acceptance record says")
+        self.assertIsNone(self.gh.created)
+
+    def test_default_branch_only_workflow_does_not_block_release(self) -> None:
+        self.gh.default_workflows[".github/workflows/new.yml"] = "new-blob"
+        self._release()
+        self.assertTrue(self.gh.published)
+
+    def test_workflow_mismatches_name_only_candidate_differences_before_draft(self) -> None:
+        removed = ".github/workflows/old.yml"
+        self.gh.candidate_workflows[removed] = "old-blob"
+        self.gh.default_workflows[RELEASE_WORKFLOW] = "changed-release-blob"
+        self.gh.default_workflows[".github/workflows/new.yml"] = "new-blob"
+
+        with self.assertRaises(rv.ReleaseError) as caught:
+            self._release()
+
+        message = str(caught.exception)
+        self.assertIn(f"{removed}, {RELEASE_WORKFLOW}", message)
+        self.assertIn(f"Choose a newer commit on {DEFAULT_BRANCH} as the candidate", message)
+        self.assertIn("verify its installers again on a real device", message)
+        self.assertNotIn(PACKAGE_WORKFLOW, message)
+        self.assertNotIn(".github/workflows/new.yml", message)
+        self.assertNotIn("README.md", message)
+        self.assertIsNone(self.gh.created)
+        self.assertEqual(self.gh.uploaded, [])
+        self.assertFalse(self.gh.published)
+        self.assertFalse((self.work / rv.MARKER).exists())
+
+    def test_incomplete_workflow_file_list_stops_before_draft(self) -> None:
+        self.gh.truncated_default_tree = True
+        self._rejects("workflow files cannot be compared")
         self.assertIsNone(self.gh.created)
 
     def test_rejects_record_fields(self) -> None:
