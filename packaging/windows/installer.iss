@@ -22,8 +22,9 @@ AppName=Neuron Tickets Library
 AppVersion={#AppVersion}
 AppVerName=Neuron Tickets Library {#AppVersion} ({#Flavor})
 AppPublisher=Liplus Project
-DefaultDirName={localappdata}\Programs\Neuron Tickets Library
-; The upgrade moves to the new directory instead of reusing the legacy one.
+; The previous directory is reused only when NTL is installed there (#408). UsePreviousAppDir
+; would also reuse the legacy directory registered under the same AppId.
+DefaultDirName={code:InitialAppDir}
 UsePreviousAppDir=no
 DefaultGroupName=Neuron Tickets Library
 PrivilegesRequired=lowest
@@ -71,6 +72,22 @@ var
   LegacyInstallFound: Boolean;
   StoppedSharedConnections: Boolean;
   StoppedRunningProcesses: Boolean;
+
+function InitialAppDir(Param: String): String;
+var
+  Previous: String;
+begin
+  Result := ExpandConstant('{localappdata}\Programs\Neuron Tickets Library');
+  if not RegQueryStringValue(HKCU,
+    ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#SetupSetting("AppId")}_is1'),
+    'InstallLocation', Previous) then
+    Exit;
+  Previous := RemoveBackslashUnlessRoot(Previous);
+  // The legacy install has NGR.exe instead, and [InstallDelete] removes its default directory.
+  if FileExists(AddBackslash(Previous) + 'NTL.exe') and
+    (CompareText(Previous, ExpandConstant('{#LegacyAppDir}')) <> 0) then
+    Result := Previous;
+end;
 
 function IsInstalledProcess(const Path: String): Boolean;
 var
