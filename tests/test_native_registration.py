@@ -18,6 +18,35 @@ from unittest.mock import patch
 MCP_AVAILABLE = importlib.util.find_spec("mcp") is not None
 
 
+class FakeRegistry:
+    """In-memory winreg that denies calls the key was not opened for, as Windows does."""
+
+    HKEY_CURRENT_USER = object()
+    KEY_QUERY_VALUE = 0x0001
+    KEY_SET_VALUE = 0x0002
+    KEY_READ = 0x20019
+    REG_SZ = 1
+
+    def __init__(self, values: dict[str, str]):
+        self.values = values
+
+    @contextlib.contextmanager
+    def CreateKeyEx(self, root, name, reserved, access):
+        yield access
+
+    def QueryValueEx(self, access, name):
+        if not access & self.KEY_QUERY_VALUE:
+            raise PermissionError(13, "Access is denied")
+        if name not in self.values:
+            raise FileNotFoundError(name)
+        return self.values[name], self.REG_SZ
+
+    def SetValueEx(self, access, name, reserved, kind, value):
+        if not access & self.KEY_SET_VALUE:
+            raise PermissionError(13, "Access is denied")
+        self.values[name] = value
+
+
 @unittest.skipUnless(MCP_AVAILABLE, "optional MCP SDK is not installed")
 class NativeRegistrationTest(unittest.TestCase):
     def setUp(self):
@@ -127,6 +156,22 @@ class NativeRegistrationTest(unittest.TestCase):
                                                   "args": ["--shared"], "env": {}}})
         self.assertIn("ngr-shared", note)
         self.assertEqual([backup.read_text(encoding="utf-8") for backup in self.backups()], [original])
+
+    def test_claude_project_reads_legacy_variable_with_read_access(self):
+        project = self.root / "project"
+        for legacy in (None, "C:/old/NGR.exe"):
+            with self.subTest(legacy=legacy):
+                shutil.rmtree(project, ignore_errors=True)
+                project.mkdir()
+                registry = FakeRegistry({} if legacy is None else {"NGR_MCP_EXE": legacy})
+                with (patch.dict(sys.modules, {"winreg": registry}), patch.dict(os.environ)):
+                    self.registration.register_claude_project(project)
+                expected = {"NTL_MCP_EXE": sys.executable}
+                if legacy is not None:
+                    expected["NGR_MCP_EXE"] = sys.executable
+                self.assertEqual(registry.values, expected)
+                servers = json.loads((project / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+                self.assertIn("ntl-shared", servers)
 
     def test_claude_project_invalid_or_missing_folder_stops_before_any_write(self):
         project = self.root / "project"
