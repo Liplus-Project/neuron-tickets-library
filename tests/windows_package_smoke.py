@@ -151,9 +151,9 @@ def _request(port: int, token: str) -> dict:
         connection.close()
 
 
-def _run(exe: Path, env: dict[str, str], *args: str) -> None:
+def _run(exe: Path, env: dict[str, str], *args: str, timeout: int = 90) -> None:
     result = subprocess.run([str(exe), *args], env=env, capture_output=True,
-                            text=True, timeout=90)
+                            text=True, timeout=timeout)
     if result.returncode:
         raise AssertionError(f"{args} failed: {result.stderr[-2000:]}")
 
@@ -172,6 +172,24 @@ def _assert_installed_version(exe: Path, env: dict[str, str], version: str) -> d
     metadata = Parser().parsestr((expected / "METADATA").read_text(encoding="utf-8"))
     assert metadata["Name"] == "neuron-tickets-library" and metadata["Version"] == version, metadata
     return manifest
+
+
+def _assert_legacy_directory_not_reused(setup: Path, env: dict[str, str]) -> None:
+    """The legacy product shares the AppId, but its directory must not be reused (#408)."""
+    import winreg
+
+    programs = Path(os.environ["LOCALAPPDATA"]) / "Programs"
+    legacy, default = programs / "Neuron Graph RAG", programs / "Neuron Tickets Library"
+    assert not legacy.exists() and not default.exists(), "an existing installation would be replaced"
+    legacy.mkdir(parents=True)
+    (legacy / "NGR.exe").write_bytes(b"legacy")
+    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{CC547682-8A6D-4762-A489-EF63CBCA6F40}_is1"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as handle:
+        winreg.SetValueEx(handle, "InstallLocation", 0, winreg.REG_SZ, f"{legacy}\\")
+    _run(setup, env, "/VERYSILENT", "/ACCEPTVCRUNTIME=yes", "/SUPPRESSMSGBOXES", "/NORESTART", timeout=180)
+    assert (default / "NTL.exe").is_file() and not legacy.exists()
+    _run(default / "unins000.exe", env, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
+    print("LEGACY_DIRECTORY_NOT_REUSED=verified", flush=True)
 
 
 def main() -> None:
@@ -341,8 +359,9 @@ def main() -> None:
                 unrelated_bytes = {path: path.read_bytes() for path in unrelated_files}
                 update_log = root / "update-setup.log"
                 update_started = time.monotonic()
+                # No /DIR: the update must find the non-default directory by itself (#408).
                 update_result = subprocess.run([str(setup), "/VERYSILENT", "/ACCEPTVCRUNTIME=yes", "/SUPPRESSMSGBOXES",
-                                                "/NORESTART", f"/DIR={install}", f"/LOG={update_log}"],
+                                                "/NORESTART", f"/LOG={update_log}"],
                                                capture_output=True, text=True, timeout=180)
                 print(f"UPDATE_WITH_CLIENT_SECONDS={time.monotonic() - update_started:.2f}", flush=True)
                 assert update_result.returncode == 0, f"Update failed: {update_result.returncode}"
@@ -371,6 +390,7 @@ def main() -> None:
             _run(uninstaller, package_env, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
             for path, content in user_bytes.items():
                 assert path.read_bytes() == content, f"Uninstall changed {path}"
+            _assert_legacy_directory_not_reused(setup, dict(os.environ))
         finally:
             # A failed assertion should not leave the detached service on the runner.
             if exe.is_file():

@@ -13,7 +13,7 @@ Windows x64 の利用者が checkout と開発用 Python を用意せず、共�
 
 同じ導入先への更新では、インストーラーが所有する `{app}\_internal\neuron_tickets_library-*.dist-info` だけを `[InstallDelete]` でファイル配置前に除去する。現在版の metadata も含めて除去し、続く `[Files]` で新しい bundle の metadata を配置する。他 distribution の metadata、runtime、ユーザー DB、`.ntl`、モデル、token、native client 設定は削除対象に含めない。`_internal` 全体や `*.dist-info` 全般へ削除範囲を広げない。
 
-AppId は Neuron Graph RAG と同じ値を保ち、旧版を上書きで更新する。`UsePreviousAppDir=no` で導入先を `{localappdata}\Programs\Neuron Tickets Library` に固定し、旧導入先 `{localappdata}\Programs\Neuron Graph RAG` と旧 Start メニュー項目を `[InstallDelete]` で除去する。旧導入先に `NGR.exe` があった場合は、完了画面で MCP クライアントの登録し直しを既定で選ぶ。
+AppId は Neuron Graph RAG と同じ値を保ち、旧版を上書きで更新する。導入先の初期値は、同じ AppId の登録情報（`InstallLocation`）が指す場所に `NTL.exe` があればその場所、なければ `{localappdata}\Programs\Neuron Tickets Library` とする（#408）。旧名の導入先は引き継がない。Inno Setup の `UsePreviousAppDir` は同じ AppId の旧導入先も引き継ぐため `no` のままにする。`/DIR=` の指定は初期値より優先する。旧導入先 `{localappdata}\Programs\Neuron Graph RAG` と旧 Start メニュー項目を `[InstallDelete]` で除去する。旧導入先に `NGR.exe` があった場合は、完了画面で MCP クライアントの登録し直しを既定で選ぶ。
 
 更新するとき、セットアップは入れ替える導入先（現在の導入先と旧導入先）から起動している `NTL.exe` / `NGR.exe` をファイル配置の前に自分で終了する（#373）。Claude Code や Codex が MCP 接続として起動した `--shared` の子プロセスは画面を持たず、Restart Manager の自動終了では閉じられないため、`PrepareToInstall` で WMI からプロセスを探して `taskkill /F` で止め、残りがなくなるまで探し直す。トレイと共有 HTTP 本体も同じく止める。次の MCP 接続が両方を起動し直す。インストール前の確認画面には、AI クライアントの接続が何件あるかと、終了することを日本語で示す。接続を止めた場合は、完了画面に「AI クライアントを再起動してください」と日本語で示し、セットアップのログにも記録する。無人セットアップも同じく止めてから入れ替える。
 
@@ -49,7 +49,9 @@ v0.3.0 の共通ホーム・設定解決・明示移行・native 登録は [共�
 
 ## CI 受け入れ
 
-CPU/CUDA 両方の package smoke は、クリーン導入の検査後に有効な Name/Version を持つ 0.1.0 と 0.2.1 の旧 NTL metadata を一時導入先に追加し、同じ setup を同じパスへ再導入する。更新後は installed manifest の schema/version/flavor、`--version`、現在版一件だけの NTL metadata の Name/Version を照合する。別 distribution と紛らわしい近接 prefix の metadata、ユーザー DB、中央 config、モデル、仮 client 設定はバイト比較で保持を確認する。実ユーザーの token や環境変数はこの検証で変更しない。
+CPU/CUDA 両方の package smoke は、クリーン導入の検査後に有効な Name/Version を持つ 0.1.0 と 0.2.1 の旧 NTL metadata を一時導入先に追加し、同じ setup を `/DIR=` なしで再導入し、既定と違う同じパスが更新されることを確かめる。更新後は installed manifest の schema/version/flavor、`--version`、現在版一件だけの NTL metadata の Name/Version を照合する。別 distribution と紛らわしい近接 prefix の metadata、ユーザー DB、中央 config、モデル、仮 client 設定はバイト比較で保持を確認する。実ユーザーの token や環境変数はこの検証で変更しない。
+
+アンインストール後には、同じ AppId の登録情報が旧導入先（`NGR.exe`）を指す状態から `/DIR=` なしで導入し、旧導入先ではなく既定の場所に入ることを確かめる。導入先の選択画面に出る初期値は実機で確認する。
 
 PR ごとに CPU / CUDA を別 job でビルドし（マージ後の `main` push では走らせない。同じ内容は PR で検査済みで、公開に使う成果物は後述の `workflow_dispatch` の run から取る）、インストールした `NTL.exe` に Python のない PATH を渡して version、中央 JSON の port・既定 `.ntl/db`、引数なしの初回 stdio MCP 接続、共有 identity、tool 一覧、トレイ状態、停止・再開、アンインストール後の DB 残存を検査する。CUDA 版では固定 Transformers 版のモデルモジュール一覧と EXE の収録内容も照合する。GPU を持たない runner では CUDA wheel の同梱と起動入口・モジュール収録まで確認し、実機 NVIDIA GPU の推論成功は検証範囲に含まれない。
 
