@@ -48,7 +48,7 @@ def _ensure_executable_env() -> None:
     import winreg
 
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, "Environment", 0,
-                            winreg.KEY_SET_VALUE) as key:
+                            winreg.KEY_READ | winreg.KEY_SET_VALUE) as key:
         winreg.SetValueEx(key, EXE_ENV, 0, winreg.REG_SZ, sys.executable)
         try:
             winreg.QueryValueEx(key, LEGACY_EXE_ENV)
