@@ -121,8 +121,7 @@ def main() -> None:
     arguments = parser.parse_args()
     sources = (
         WikiSource("Liplus-Project/liplus-language", arguments.liplus_wiki, arguments.liplus_index or arguments.liplus_wiki / "Decision-Structure.md", _commit(arguments.liplus_wiki)),
-        # Recorded judgment key: the pre-rename slug stays the store identity (#361).
-        WikiSource("Liplus-Project/neuron-graph-rag", arguments.ntl_wiki, arguments.ntl_index or arguments.ntl_wiki / "Decision-Structure.md", _commit(arguments.ntl_wiki)),
+        WikiSource("Liplus-Project/neuron-tickets-library", arguments.ntl_wiki, arguments.ntl_index or arguments.ntl_wiki / "Decision-Structure.md", _commit(arguments.ntl_wiki)),
     )
     try:
         publish_bundle(

@@ -34,6 +34,13 @@ LABEL_ALIASES = {"relates to": "informs"}
 _WIKILINK = re.compile(r"\[\[([a-z0-9]+(?:-[a-z0-9]+)*)\]\]")
 _MARKDOWN_LINK = re.compile(r"\[[^]]+\]\(([^)]+)\)")
 _RELATION_TYPES = {"supersedes", "depends_on", "conflicts_with", "refines", "informs"}
+# Current repository name (casefolded) -> the name judgment ids and provenance are recorded under.
+# NTL judgments keep the pre-rename key, so a store imported before the rename still matches (#361).
+_RECORDED_REPOSITORIES = {"liplus-project/neuron-tickets-library": "Liplus-Project/neuron-graph-rag"}
+
+
+def recorded_repository(repository: str) -> str:
+    return _RECORDED_REPOSITORIES.get(repository.casefold(), repository)
 
 
 class DecisionWikiImportError(JudgmentContractError):
@@ -46,6 +53,9 @@ class WikiSource:
     clone: Path
     index: Path
     commit: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "repository", recorded_repository(self.repository))
 
     @property
     def namespace(self) -> str:
@@ -80,7 +90,7 @@ def parse_index(source: WikiSource) -> list[dict[str, str]]:
         if link is None:
             continue
         label, url, repository, slug = link.groups()
-        if repository.casefold() != source.repository.casefold() or label != slug:
+        if recorded_repository(repository).casefold() != source.repository.casefold() or label != slug:
             raise DecisionWikiImportError(f"ambiguous index identity: {line}")
         if _SLUG.fullmatch(slug) is None or slug in seen:
             raise DecisionWikiImportError(f"invalid or duplicate index slug: {slug}")
@@ -106,7 +116,7 @@ def _target_from_url(url: str, current_repository: str) -> tuple[str, str] | Non
         return (current_repository, slug) if _SLUG.fullmatch(slug) else None
     parts = parsed.path.strip("/").split("/")
     if parsed.netloc.casefold() == "github.com" and len(parts) == 4 and parts[2] == "wiki":
-        return f"{parts[0]}/{parts[1]}", parts[3]
+        return recorded_repository(f"{parts[0]}/{parts[1]}"), parts[3]
     return None
 
 

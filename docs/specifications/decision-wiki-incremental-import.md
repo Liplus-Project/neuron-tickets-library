@@ -4,7 +4,7 @@
 
 ## 境界
 
-既存の judgment store（例: `~/.ntl/db/knowledge.db`）を作り直さずに、Li+ と NTL の Decision Structure Wiki のうち索引に載った判断の差分だけを取り込む。索引に載らないページは読まない。索引と identity の規則は [Decision Wiki pilot migration](../decision-wiki-pilot-migration.md) と同じで、identity は `<repository-name>:<slug>`。
+既存の judgment store（例: `~/.ntl/db/knowledge.db`）を作り直さずに、Li+ と NTL の Decision Structure Wiki のうち索引に載った判断の差分だけを取り込む。索引に載らないページは読まない。索引と identity の規則は [Decision Wiki pilot migration](../decision-wiki-pilot-migration.md) と同じで、identity は `<repository-name>:<slug>`。NTL だけは今のリポジトリ名ではなく、改名の前の `neuron-graph-rag:<slug>` を使い続け、provenance の `repository` も `Liplus-Project/neuron-graph-rag` のままにする。索引と辺のリンクは新旧どちらの名前でも同じ判断を指す。改名の前に取り込んだ store に対しては、索引の Node 列のリンクの名前が変わっただけなら差分とみなさず、書き込みも `wiki_url` の書き換えもしない。ページの本文や索引の resolution の中のリンクが書き換わったときは、下の判定のとおり wiki 側の変更として扱う。版を足すとき、`wiki_url` は索引に書かれたリンクになる。
 
 書き込みは MCP の `write_judgment` と同じ domain API（`JudgmentGraph.add` / `supersede` / `reconcile_supersedes` / `update` / `archive`）を通す。judgment、revision、relation と、検索に使う `nodes` / `edges` の projection は同じ transaction で更新される。DB ファイルはその場で開いて更新し、作り直しや差し替えはしない。存在しない DB は作らない。
 
