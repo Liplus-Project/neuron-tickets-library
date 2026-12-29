@@ -2,6 +2,7 @@
 
 仕様・設計・実験の用途別入口です。設計案と実装済み機能は各文書の状態を確認してください。
 
+- [要求仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/README.md)（機能ごとのページと、「要件 N」の番号との対応）
 - [製品仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/specifications/README.md)
 - [利用・運用](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/README.md)
 - [設計](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/architecture/README.md)

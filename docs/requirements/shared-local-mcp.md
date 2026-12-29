@@ -9,7 +9,7 @@
 - **R-1** HTTP サービスを起動するときは、ループバックにのみ公開し、ローカルの MCP 要求を共有の秘密で認証する。
 - **R-2** クライアントが `--shared` で接続するときは、対象ポートで使える共有サービスを起動または再利用し、そのサービスへ MCP を中継する。複数クライアントのセッションは独立させ、DB 接続と有効化済みの CUDA retriever はサービス内で共有する。
 - **R-3** 利用者が共有サービスを停止するときは、DB 接続と CUDA retriever を閉じる。Windows のトレイで停止を選んだときは、再接続しても停止状態を保つ。
-- **R-4** 共有 HTTP サービスを起動するときは、中央設定で明示的に選んだ feedback policy を適用し、利用者が実効値を確認できるようにする。
+- **R-4** 共有 HTTP サービスを起動するときは、中央設定で明示的に選んだ feedback policy だけを適用し、利用者が実効値を確認できるようにする。起動引数と環境変数では、この設定を上書きしない。
 - **R-5** クライアントが HTTP または `--shared` 経由で明示的に CUDA shortlist の tool を呼ぶときは、利用者が配置したモデルと明示的に更新したキャッシュを使う。通常の `search` は従来の feedback trace を返す。
 
 ## 適用範囲
@@ -25,7 +25,7 @@
 - **R-1** 既定の接続先は `http://127.0.0.1:8765/mcp/`。ポート変更後も bind 先は `127.0.0.1`。環境変数 `NTL_MCP_HTTP_BEARER_TOKEN` が欠落または不正なら DB を開く前に起動を拒否する。`/mcp/` への認証ヘッダーが欠落・不一致・重複なら `401`。認証済みでも MCP の Host / Origin 制限を適用する。token は URL、起動引数、ログに含めない。
 - **R-2** 同時に接続したクライアントは同じ PID と DB を共有し、一方の切断後もサービスを使える。中継した tool 一覧と呼び出し結果は HTTP 側と一致する。別サービスがポートを占有している場合や token、DB、CUDA 設定、feedback policy が合わない場合は診断を返し、中継しない。
 - **R-3** `--stop` は認証と DB の一致を確認して停止を要求し、プロセス終了を待つ。次の接続で起動できる。トレイの停止操作後は `--shared` が再開を求めるエラーを返す。`Resume` で本体を起動し、失敗すれば停止状態へ戻す。`Exit` は本体とトレイを終了して停止状態を解除する。停止前の MCP セッションを使っていたクライアントは再接続する。
-- **R-4** 指定元は `~/.ntl/config.json`。既定は無効。不正な型・範囲・組合せは DB を開く前に拒否する。有効な設定は `search` の `effective_config_provenance` と認証済みサービス identity の `config.feedback` で確認できる。設定の検証規則は[既存要件 95](../requirements.md#3-functional-requirements)を参照。
+- **R-4** 指定元は `~/.ntl/config.json`。既定は無効。不正な型・範囲・組合せは DB を開く前に拒否する。有効な設定は `search` の `effective_config_provenance` と認証済みサービス identity の `config.feedback` で確認できる。選べるのは soft-start、outcome-driven deactivation、sibling normalization で、confirmed-only と証拠の数（evidence quorum）は選べない。検証は単体の stdio CLI と同じ規則で、項目と範囲は[共通ホーム仕様](../specifications/shared-home.md)が定める。項目が無い、`false`、sibling normalization が `0` のときは、既定と同じ設定と実効値になる。設定が違うプロセスへは接続しない。コアのライブラリ、直接 stdio の既定値、登録した `--shared` の引数は変えない。
 - **R-5** CUDA tool を使う場合は corpus 更新後に `update_cuda_shortlist_cache` を実行する。キャッシュが古い場合は検索が失敗する。CUDA 未設定時は `cuda_unavailable` を返し、CUDA 利用不能・モデル欠落・実行時失敗でもモデルの自動取得や CPU への切り替えを行わない。`search_cuda_shortlist` は shortlist の順位を返し、feedback trace を発行せずグラフを強化しない。
 
 ## 確認方法
