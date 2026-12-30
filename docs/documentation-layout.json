@@ -15,8 +15,7 @@
         "docs/confirmed-outcome-feedback-reinforcement.md",
         "docs/decision-wiki-pilot-migration.md",
         "docs/evidence-gated-local-feedback-reinforcement.md",
-        "docs/outcome-driven-feedback-deactivation.md",
-        "docs/requirements.md"
+        "docs/outcome-driven-feedback-deactivation.md"
       ]
     },
     {
@@ -43,9 +42,7 @@
       "retained": true,
       "hash_registries": [],
       "manifest_references": [],
-      "referenced_by_retained_docs": [
-        "docs/requirements.md"
-      ]
+      "referenced_by_retained_docs": []
     },
     {
       "original": "docs/confirmed-outcome-feedback-reinforcement.md",
@@ -55,8 +52,7 @@
       "manifest_references": [],
       "referenced_by_retained_docs": [
         "docs/optional-mcp-interface.md",
-        "docs/outcome-driven-feedback-deactivation.md",
-        "docs/requirements.md"
+        "docs/outcome-driven-feedback-deactivation.md"
       ]
     },
     {
@@ -66,8 +62,7 @@
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
-        "docs/Home.md",
-        "docs/requirements.md"
+        "docs/Home.md"
       ]
     },
     {
@@ -86,9 +81,7 @@
       "retained": true,
       "hash_registries": [],
       "manifest_references": [],
-      "referenced_by_retained_docs": [
-        "docs/requirements.md"
-      ]
+      "referenced_by_retained_docs": []
     },
     {
       "original": "docs/evidence-gated-local-feedback-reinforcement.md",
@@ -131,8 +124,7 @@
         "docs/confirmed-outcome-feedback-reinforcement.md",
         "docs/evidence-gated-local-feedback-reinforcement.md",
         "docs/mcp-feedback-stabilization-settings.md",
-        "docs/outcome-driven-feedback-deactivation.md",
-        "docs/requirements.md"
+        "docs/outcome-driven-feedback-deactivation.md"
       ]
     },
     {
@@ -142,8 +134,7 @@
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
-        "docs/optional-mcp-interface.md",
-        "docs/requirements.md"
+        "docs/optional-mcp-interface.md"
       ]
     },
     {
@@ -161,8 +152,7 @@
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
-        "docs/Home.md",
-        "docs/requirements.md"
+        "docs/Home.md"
       ]
     },
     {
@@ -171,11 +161,7 @@
       "retained": true,
       "hash_registries": [],
       "manifest_references": [],
-      "referenced_by_retained_docs": [
-        "docs/Home.md",
-        "docs/_Footer.md",
-        "docs/outcome-driven-feedback-deactivation.md"
-      ]
+      "referenced_by_retained_docs": []
     },
     {
       "original": "docs/sibling-relation-feedback-normalization.md",
@@ -184,8 +170,7 @@
       "hash_registries": [],
       "manifest_references": [],
       "referenced_by_retained_docs": [
-        "docs/evidence-gated-local-feedback-reinforcement.md",
-        "docs/requirements.md"
+        "docs/evidence-gated-local-feedback-reinforcement.md"
       ]
     },
     {

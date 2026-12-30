@@ -6,7 +6,7 @@ Neuron Tickets Library（NTL）は、ハイブリッド検索、型付き知識�
 
 - [プロジェクトリポジトリ](https://github.com/Liplus-Project/neuron-tickets-library)
 - [README](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/README.md)
-- [Requirements](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements.md)
+- [Requirements](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/README.md)
 
 ## 実験と契約
 

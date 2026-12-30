@@ -19,7 +19,7 @@ NTL が何を満たすかを、機能ごとに定める。どのページも、�
 
 ## 「要件番号」との対応
 
-ほかの文書や過去の issue / PR は、[Requirements](../requirements.md) の番号を「要件 N」の形で参照している。番号は詰めず、別の意味に付け替えない。今の要求は次のページで読む。
+過去の issue / PR は、一枚だった頃の Requirements の番号を「要件 N」の形で参照している。番号は詰めず、別の意味に付け替えない。今の要求は次のページで読む。番号を付けていた頃の全文は[移す前の版](https://github.com/Liplus-Project/neuron-tickets-library/blob/bf83dc9e0f45784f88ac66be5194ad31804e62a3/docs/requirements.md)にある。
 
 | 要件 | 今の要求 |
 | --- | --- |
