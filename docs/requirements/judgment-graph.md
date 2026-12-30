@@ -28,7 +28,7 @@ AI のセッションが下した判断を、理由、出典、ほかの判断�
 - **R-5** 検索は有効な判断だけを返し、しまった物は明示したときだけ含める。リポジトリで絞れる。関係をたどる操作は、種類、向き（出る / 入る / 両方）、1 から 32 の hop 数を受け、輪になっていても止まり、いつも同じ順で返す。一件を開く操作は、しまった判断も返す。
 - **R-6** 省くのは、出典の `page_body` が `rationale` と同じときの `page_body` だけ。`include_body=false` は、ID、要約、有効かどうか、関係だけを返す（検索ではスコアと説明も残す）。tool の説明は、「ずれなし」「該当なし」と結論する前と判定する前に、`get_judgment` で本文を読むよう求める。コアのライブラリの戻り値は変えない。
 - **R-7** 最初から登録してある種類は `depends_on`、`refines`、`supersedes`、`conflicts_with`、`informs` の五つで、意味は [Decision Structure](../records/Decision-Structure.md#edge-vocabulary) と同じ。新しい関係には、書いた時点の意味の版を結び付ける。知らない種類は版なしで保存し、後で登録しても、さかのぼって結び付けない。登録と改訂は、読んだ版の番号を条件にする。書き出し、控え、検査は、登録簿の版と結び付きも扱う。
-- **R-8** 既にある出力は上書きしない。Wiki、今の検索用データベースは読むだけにする。取り込んだ判断は、リポジトリの名前を付けた ID、ページの本文、URL、リポジトリ、取得した commit、索引の状態、関係を持つ。NTL の判断の ID は、改名の前の `neuron-graph-rag:` を使い続ける。
+- **R-8** 既にある出力は上書きしない。Wiki、今の検索用データベースは読むだけにする。取り込んだ判断は、リポジトリの名前を付けた ID、ページの本文、URL、リポジトリ、取得した commit、索引の状態、関係を持つ。NTL の判断の ID は、改名の前の `neuron-graph-rag:` を使い続ける。索引のリンクが新旧どちらのリポジトリ名でも同じ判断として読み、改名の前に取り込んだ記録庫へ取り込み直しても判断を二重にしない。
 
 ## 確認方法
 
@@ -36,7 +36,7 @@ AI のセッションが下した判断を、理由、出典、ほかの判断�
 - **R-5** [`JudgmentGraphTests`](../../tests/test_judgments.py) の `test_read_api_search_get_filters_and_never_mutates` と `test_read_api_traversal_is_filtered_cycle_safe_and_deterministic`。MCP では [`MCPAdapterTest`](../../tests/test_mcp_adapter.py) の `test_judgment_read_tools_are_filtered_exact_and_persist_nothing`。
 - **R-6** [`MCPAdapterTest`](../../tests/test_mcp_adapter.py) の `test_judgment_reads_drop_duplicate_body_and_offer_body_free_view`。
 - **R-7** [`JudgmentGraphTests`](../../tests/test_judgments.py) の `test_seeded_relation_types_and_advisory_unknown_and_deprecated_warnings`、`test_relation_type_revision_check_and_validation_are_atomic_and_read_only`、`test_existing_schema_migration_preserves_and_binds_relations`。MCP では `test_relation_type_registry_tools_warn_and_enforce_revision_checks`。
-- **R-8** [`DecisionWikiImportTests`](../../tests/test_decision_wiki_import.py)。使うのは試験用の小さな Wiki で、今の Wiki と索引を使った取り込みは確かめていない。
+- **R-8** [`DecisionWikiImportTests`](../../tests/test_decision_wiki_import.py)。リポジトリの改名は同じファイルの [`RenamedRepositoryTests`](../../tests/test_decision_wiki_import.py)。使うのは試験用の小さな Wiki で、今の Wiki と索引を使った取り込みは確かめていない。
 
 ## 実現
 

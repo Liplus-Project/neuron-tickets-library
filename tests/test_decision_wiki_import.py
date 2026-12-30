@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 from neuron_tickets_library import NeuronTicketsLibrary
 from neuron_tickets_library.decision_wiki_import import (
@@ -13,6 +17,7 @@ from neuron_tickets_library.decision_wiki_import import (
     deterministic_json,
     import_atomically,
 )
+from tools import import_decision_wikis, import_decision_wikis_incremental
 from tools.import_decision_wikis import publish_bundle
 
 
@@ -172,6 +177,100 @@ class DecisionWikiImportTests(unittest.TestCase):
             manifest = json.loads(outputs[3].read_text(encoding="utf-8"))
             self.assertEqual(manifest["judgment_count"], 1)
             self.assertEqual(manifest["integrity"]["sqlite_integrity"], "ok")
+
+
+class RenamedRepositoryTests(unittest.TestCase):
+    """NTL's own Wiki, linked by the current repository name, through both command lines."""
+
+    OLD = "https://github.com/Liplus-Project/neuron-graph-rag/wiki"
+    NEW = "https://github.com/Liplus-Project/neuron-tickets-library/wiki"
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.liplus = _source(
+            self.root, "Liplus-Project/liplus-language",
+            "| [rule](https://github.com/Liplus-Project/liplus-language/wiki/rule) | active | Rule |\n",
+            {"rule": f"## Edges\n\n- **informs** [base]({self.NEW}/base)\n"},
+        )
+        self.ntl = _source(self.root, "Liplus-Project/neuron-tickets-library", "", {
+            "base": "## Edges\n\n- **depends on** none\n",
+            "next": f"## Edges\n\n- **depends on** [base]({self.OLD}/base)\n",
+            "fresh": f"## Edges\n\n- **refines** [next]({self.NEW}/next)\n",
+        })
+        self.database = self.root / "decisions.sqlite"
+
+    def _index(self, wiki: str, **resolutions: str) -> None:
+        self.ntl.index.write_text(
+            "| Node | State | Current resolution |\n| --- | --- | --- |\n"
+            + "".join(f"| [{slug}]({wiki}/{slug}) | active | {text} |\n" for slug, text in resolutions.items()),
+            encoding="utf-8",
+        )
+
+    def _wikis(self) -> list[str]:
+        return ["--liplus-wiki", str(self.liplus.clone), "--ntl-wiki", str(self.ntl.clone),
+                "--database", str(self.database)]
+
+    def _import(self) -> None:
+        arguments = ["import_decision_wikis.py", *self._wikis()]
+        for name in ("export", "backup", "manifest"):
+            arguments += [f"--{name}", str(self.root / f"out.{name}")]
+        with patch.object(sys, "argv", arguments), patch.object(
+            import_decision_wikis, "_commit", return_value="a" * 40
+        ):
+            import_decision_wikis.main()
+
+    def _increment(self) -> dict:
+        output = StringIO()
+        with redirect_stdout(output), patch.object(
+            import_decision_wikis_incremental, "_commit", return_value="b" * 40
+        ):
+            import_decision_wikis_incremental.main([*self._wikis(), "--write"])
+        return json.loads(output.getvalue())
+
+    def _judgments(self) -> dict[str, dict]:
+        with NeuronTicketsLibrary(self.database) as engine:
+            return {item["judgment_id"]: item for item in engine.judgments.export()["judgments"]}
+
+    def test_current_index_imports_under_the_recorded_identity(self) -> None:
+        self._index(self.NEW, base="Base", next="Next")
+        self._import()
+        stored = self._judgments()
+        self.assertEqual(
+            set(stored), {"liplus-language:rule", "neuron-graph-rag:base", "neuron-graph-rag:next"}
+        )
+        for source in ("liplus-language:rule", "neuron-graph-rag:next"):
+            self.assertEqual(
+                [item["target_id"] for item in stored[source]["relations"]], ["neuron-graph-rag:base"]
+            )
+        with NeuronTicketsLibrary(self.database) as engine:
+            provenance = engine.judgments.get("neuron-graph-rag:base")["provenance"]
+        self.assertEqual(provenance["repository"], "Liplus-Project/neuron-graph-rag")
+        self.assertEqual(provenance["wiki_url"], f"{self.NEW}/base")
+
+    def test_store_imported_before_the_rename_gets_no_duplicates(self) -> None:
+        self._index(self.OLD, base="Base", next="Next")
+        self._import()
+        before = self._judgments()
+
+        self._index(self.NEW, base="Base", next="Next")
+        renamed = self._increment()
+        self.assertEqual((renamed["written"], renamed["blocked"], renamed["absent_from_index"]), ([], [], []))
+        self.assertEqual(self._judgments(), before)
+
+        self._index(self.NEW, base="Base", next="Next, revised", fresh="Fresh")
+        changed = self._increment()
+        self.assertEqual(
+            sorted((item["action"], item["judgment_id"]) for item in changed["written"]),
+            [("add", "neuron-graph-rag:fresh"), ("revise", "neuron-graph-rag:next")],
+        )
+        after = self._judgments()
+        self.assertEqual(set(after), {*before, "neuron-graph-rag:fresh"})
+        self.assertEqual(after["neuron-graph-rag:base"], before["neuron-graph-rag:base"])
+
+        self._index(self.NEW, base="Base", next="Next, revised")
+        self.assertEqual(self._increment()["absent_from_index"], ["neuron-graph-rag:fresh"])
 
 
 if __name__ == "__main__":
