@@ -158,7 +158,7 @@ python tools/migrate_database.py \
 | `ntlib eval` | 5 文書・3 query の小さな corpus で、グラフなしの検索とグラフつき検索の順位を比べる |
 | `ntlib benchmark --fixture ... --gold ...` | 固定した実 corpus の benchmark を回す |
 
-`expire-nodes` の期限は最後に成功して使われた時刻（未使用なら取り込んだ時刻）から数え、検索に当たっただけでは延びません。チケットと判断記録は対象外です。詳しい条件は [docs/requirements.md](docs/requirements.md) にあります。`eval` と `benchmark` は機構の確認用で、一般的な検索品質を示すものではありません（[観測記録](docs/real-corpus-benchmark.md)）。
+`expire-nodes` の期限は最後に成功して使われた時刻（未使用なら取り込んだ時刻）から数え、検索に当たっただけでは延びません。チケットと判断記録は対象外です。詳しい条件は [知識の保存と期限切れの要求仕様](docs/requirements/knowledge-store.md) の R-5〜R-7 にあります。`eval` と `benchmark` は機構の確認用で、一般的な検索品質を示すものではありません（[観測記録](docs/real-corpus-benchmark.md)）。
 
 ## Python から使う
 
@@ -248,7 +248,7 @@ v0.5.0 で名前を NGR から NTL に変えました。コマンドは `ntlib` 
 ## 文書
 
 - [文書索引](docs/README.md)（製品仕様・利用と運用・設計・実験と観測・意思決定）
-- [受け入れ要件](docs/requirements.md)
+- [要求仕様](docs/requirements/README.md)
 - [セキュリティ](SECURITY.md)
 
 ## License

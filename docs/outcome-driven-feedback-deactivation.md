@@ -52,7 +52,7 @@ mechanics test と result-free preflight の通過は、candidate の有用性�
 
 ## 関連
 
-- [Requirements](requirements.md)
+- [成功の記録による強化の要求仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/success-feedback.md) R-8
 - [Confirmed-outcome feedback reinforcement](confirmed-outcome-feedback-reinforcement.md)
 - [Optional MCP Feedback Interface](optional-mcp-interface.md)
 - [Decision Structure](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/Decision-Structure.md)
