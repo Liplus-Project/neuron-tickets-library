@@ -2,7 +2,7 @@
 
 ## 何ができるようになったか
 
-固定 v3 の3問について、同じ Windows ホスト・同じ候補 pair を CPU と RTX 3080 の CUDA FP32 へ投入し、再順位付け時間・source 順位・GPU peak memory を比較できた。NGR の既定検索、wheel の依存関係、凍結済み v3 artifact は変更していない。再実行手順は [実験 README](../../experiments/gpu-v2-m3-probe.md)、全 source 順位・logit・環境・hash を含む観測値は [JSON](gpu-v2-m3-probe-v1.observed.json) に残した（LF 正規化後の SHA-256 `748a542eb9db21b1e80ab79443c6a817f6d696ce5045ac2934eb64e25dc9636b`）。
+固定 v3 の3問について、同じ Windows ホスト・同じ候補 pair を CPU と RTX 3080 の CUDA FP32 へ投入し、再順位付け時間・source 順位・GPU peak memory を比較できた。NGR の既定検索、wheel の依存関係、凍結済み v3 artifact は変更していない。再実行手順は [実験 README](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/experiments/gpu-v2-m3-probe.md)、全 source 順位・logit・環境・hash を含む観測値は [JSON](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/gpu-v2-m3-probe-v1.observed.json) に残した（LF 正規化後の SHA-256 `748a542eb9db21b1e80ab79443c6a817f6d696ce5045ac2934eb64e25dc9636b`）。
 
 ## 実測条件
 

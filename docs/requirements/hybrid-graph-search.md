@@ -2,7 +2,7 @@
 
 ## 目的
 
-言葉の一致と近さで入口を見つけ、文書どうしの関係をたどって順位を決める。どうしてその順位になったかを、利用者が後から確かめられるようにする。検索、知識グラフ、活性の伝播、[成功の記録](success-feedback.md)を、一つの観測できる流れにする。
+言葉の一致と近さで入口を見つけ、文書どうしの関係をたどって順位を決める。どうしてその順位になったかを、利用者が後から確かめられるようにする。検索、知識グラフ、活性の伝播、[成功の記録](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/success-feedback.md)を、一つの観測できる流れにする。
 
 ## 要求
 
@@ -35,12 +35,12 @@
 ## 適用範囲
 
 - コアは Python の標準ライブラリだけで動く。
-- 既定の dense は、決定論的な feature hashing である。意味を学んだ埋め込みではない。`dense_encoder` で差し替えられる。モデルを使う検索は[多言語意味検索](../specifications/semantic-retrieval.md)、[CPU shortlist](../specifications/cpu-shortlist-retrieval.md)、[CUDA shortlist](../specifications/cuda-shortlist-retrieval.md)が定める。
+- 既定の dense は、決定論的な feature hashing である。意味を学んだ埋め込みではない。`dense_encoder` で差し替えられる。モデルを使う検索は[多言語意味検索](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/semantic-retrieval.md)、[CPU shortlist](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/cpu-shortlist-retrieval.md)、[CUDA shortlist](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/cuda-shortlist-retrieval.md)が定める。
 - GNN の学習、答えの正誤の自動判定、分散実行、GitHub 専用の画面は対象外。
-- 問いの中の除外条件は[除外条件の仕様](../specifications/production-exclusion-intent.md)が定める。`search_channels` には効かない。
+- 問いの中の除外条件は[除外条件の仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/production-exclusion-intent.md)が定める。`search_channels` には効かない。
 - R-4 の切り替えは `search` だけのもの。`search_channels` は、設定によらず dense とグラフを使う。
 - 保存した活性（R-8）は、次の検索の順位には使わない。`activation()` で読むための値である。
-- 既定でない伝え方や正規化が、どのデータでも良くなるとは主張しない。観測は[実コーパスの benchmark](../real-corpus-benchmark.md)にある。
+- 既定でない伝え方や正規化が、どのデータでも良くなるとは主張しない。観測は[実コーパスの benchmark](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/real-corpus-benchmark.md)にある。
 
 ## 合格条件
 
@@ -76,16 +76,16 @@
 
 ## 確認方法
 
-- **R-2・R-9** [`EngineTest`](../../tests/test_engine.py) の `test_search_explains_entry_and_graph_path`。
-- **R-3・R-5** 既定の混ぜ方と伝え方での順位は、固定した結果と照らす [`RealCorpusBenchmarkContractTest`](../../tests/test_real_corpus_benchmark.py) の `test_checked_result_matches_frozen_inputs`。
-- **R-8** [`EngineTest`](../../tests/test_engine.py) の `test_activation_decays_without_changing_knowledge_axes`。
-- **R-10** [`PersistenceTest`](../../tests/test_engine.py) の `test_nodes_edges_and_history_survive_reopen`。
-- **R-12・R-13** 列ごとの feedback の分離は [`SiblingRelationFeedbackTest`](../../tests/test_sibling_relation_feedback.py) と [`EvidenceQuorumFeedbackTest`](../../tests/test_evidence_quorum_feedback.py) の `test_lexical_zero_hop_and_uncredited_edges_add_no_evidence`。
-- 次の物を直接確かめる自動テストは無い：`rrf`、`none` と `l1_mass`、既定以外の伝え方、診断の中身、`search_channels` の並び順。R-4 のグラフの切り替えは、[除外条件のテスト](../../tests/test_exclusion_intent.py)が設定として使うだけである。2026-12-30 に `main`（`241c95c`）のコードをメモリ上のデータベースで動かし、全部の伝え方と混ぜ方が動くこと、R-4・R-7・R-11・R-12 と、relation の段数が `max_hops` で止まらないことを確かめた。
+- **R-2・R-9** [`EngineTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_engine.py) の `test_search_explains_entry_and_graph_path`。
+- **R-3・R-5** 既定の混ぜ方と伝え方での順位は、固定した結果と照らす [`RealCorpusBenchmarkContractTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_real_corpus_benchmark.py) の `test_checked_result_matches_frozen_inputs`。
+- **R-8** [`EngineTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_engine.py) の `test_activation_decays_without_changing_knowledge_axes`。
+- **R-10** [`PersistenceTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_engine.py) の `test_nodes_edges_and_history_survive_reopen`。
+- **R-12・R-13** 列ごとの feedback の分離は [`SiblingRelationFeedbackTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_sibling_relation_feedback.py) と [`EvidenceQuorumFeedbackTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_evidence_quorum_feedback.py) の `test_lexical_zero_hop_and_uncredited_edges_add_no_evidence`。
+- 次の物を直接確かめる自動テストは無い：`rrf`、`none` と `l1_mass`、既定以外の伝え方、診断の中身、`search_channels` の並び順。R-4 のグラフの切り替えは、[除外条件のテスト](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_exclusion_intent.py)が設定として使うだけである。2026-12-30 に `main`（`241c95c`）のコードをメモリ上のデータベースで動かし、全部の伝え方と混ぜ方が動くこと、R-4・R-7・R-11・R-12 と、relation の段数が `max_hops` で止まらないことを確かめた。
 
 ## 実現
 
-- [検索と順位](../../src/neuron_tickets_library/engine.py)
-- [活性の伝播](../../src/neuron_tickets_library/dynamics.py)
-- [BM25 と dense](../../src/neuron_tickets_library/retrieval.py)
-- [結果と説明の形](../../src/neuron_tickets_library/models.py)
+- [検索と順位](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/engine.py)
+- [活性の伝播](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/dynamics.py)
+- [BM25 と dense](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/retrieval.py)
+- [結果と説明の形](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/models.py)

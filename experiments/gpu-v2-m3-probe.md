@@ -1,6 +1,6 @@
 # v2-m3 CPU/CUDA 探索的比較の再実行
 
-この実験は [固定 v3](../docs/experiments/cpu-shortlist-retrieval-v3.md) の93文書・3問・E5 shortlist K=50・文書内 top2 chunk から、同じ候補 pair を作り、`BAAI/bge-reranker-v2-m3` の CPU と CUDA FP32 推論を同じ Windows ホストで比較する。既定の NGR 検索や配布依存は変更しない。`tests/fixtures` と `tests/evidence` の v3 artifact は読み取り専用の照合元として使う。
+この実験は [固定 v3](../docs/records/cpu-shortlist-retrieval-v3.md) の93文書・3問・E5 shortlist K=50・文書内 top2 chunk から、同じ候補 pair を作り、`BAAI/bge-reranker-v2-m3` の CPU と CUDA FP32 推論を同じ Windows ホストで比較する。既定の NGR 検索や配布依存は変更しない。`tests/fixtures` と `tests/evidence` の v3 artifact は読み取り専用の照合元として使う。
 
 ## 入力と隔離
 

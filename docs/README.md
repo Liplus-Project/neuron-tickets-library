@@ -1,22 +1,14 @@
 # NTL 文書索引
 
-仕様・設計・実験の用途別入口です。設計案と実装済み機能は各文書の状態を確認してください。
+用途別の入口です。設計案と実装済み機能は各文書の状態を確認してください。
 
 - [要求仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/README.md)（機能ごとのページと、「要件 N」の番号との対応）
-- [製品仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/specifications/README.md)
+- [仕様・設計](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/README.md)
 - [利用・運用](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/README.md)
-- [設計](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/architecture/README.md)
-- [実験・観測](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/experiments/README.md)
-- [意思決定・Wiki](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/decisions/README.md)
+- [記録](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/README.md)（実験・観測、意思決定）
 
-## 整理と凍結契約
-
-既存83ファイルのうち7ファイルを用途別フォルダへ移動し、76ファイルは元のパスとbytesを維持していました。#309 で凍結済みの実験・観測 module、runner、テスト、fixture、証拠と、それらを対象とする文書を削除し、台帳に残る文書は18ファイル（移動2、元パス維持16）になりました。削除した文書と証拠は git 履歴に残ります。
-
-文書を元パスに固定していた manifest 内の hash registry は、同じ変更で削除されたため残っていません。各カテゴリの「元パス維持」は、移動しなかった文書を示します。[分類台帳](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/documentation-layout.json)で各文書の移動先と維持文書からの参照を確認できます。
-
-残した fixture・manifest・観測証拠の内部パスは当時の識別子として維持します。古い実験の再実行や共有データベースへのアクセスは行いません。
+`docs/` 直下に残る旧ページは、移し先への案内です。
 
 ## Wiki
 
-Home.md、_Footer.mdは元パスを維持しています。Decision-Structure.mdはdocs/records/へ移し、docs/wiki/pages.tsvの対応でWikiページ名Decision-Structureを維持しています。既存のHome.mdからのmain上のリンク先も維持しています。この索引はGitHubリポジトリ向けで、Wiki-onlyのページや同期設定は変更していません。
+`docs/` 直下のページは同じ名前で、上の四つのフォルダの Markdown は `docs/wiki/pages.tsv` の対応で `<フォルダ名>-<ファイル名>` の名前で GitHub Wiki に出ます。`docs/records/Decision-Structure.md` の Wiki ページ名は `Decision-Structure` です。HTML・画像・JSON は Wiki に出しません。

@@ -1,7 +1,7 @@
 """Source-side checks that keep the docs -> GitHub Wiki sync passable (#283).
 
 The post-release sync copies every top-level ``docs/*.md`` over the Wiki page of the same
-name, rebuilds the Wiki ``_Sidebar.md`` head from ``docs/wiki/_Sidebar-head.md``, and keeps
+name, publishes the nested pages of ``docs/wiki/pages.tsv`` under the names given there, rebuilds the Wiki ``_Sidebar.md`` head from ``docs/wiki/_Sidebar-head.md``, and keeps
 the Wiki-only Decision Structure entries and the sidebar part from the ``**判断構造**`` line
 onward untouched. Its pre-push assertions stop the release when the sidebar misses a page, an
 index slug has no page, or a Wiki-internal link does not resolve. These tests move the
@@ -18,10 +18,14 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 HEAD = DOCS / "wiki" / "_Sidebar-head.md"
 INDEX = DOCS / "records" / "Decision-Structure.md"
+INDEX_PAGE = "Decision-Structure"
 PAGE_MAP = DOCS / "wiki" / "pages.tsv"
+MAPPED_FOLDERS = ("requirements", "system", "guides", "records")
 BOUNDARY = "**判断構造**"
 # _Footer is navigation infrastructure.
 NOT_IN_HEAD = {"_Footer"}
+# The Wiki-only sidebar part links the Decision Structure index.
+LINKED_IN_TAIL = {INDEX_PAGE}
 WIKI_URL = "https://github.com/Liplus-Project/neuron-tickets-library/wiki/"
 
 MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -81,25 +85,39 @@ def top_level_pages() -> dict[str, Path]:
     return {path.stem: path for path in sorted(DOCS.glob("*.md"))}
 
 
+def page_map_rows() -> list[tuple[str, str]]:
+    """The (source path, Wiki page name) pairs of the page map, duplicates kept."""
+    rows = [
+        row.split("\t")
+        for row in PAGE_MAP.read_text(encoding="utf-8").splitlines()
+        if row.strip() and not row.startswith("#")
+    ]
+    return [(row[0], row[1] if len(row) > 1 else "") for row in rows]
+
+
+def mapped_pages() -> dict[str, Path]:
+    return {name: ROOT / source for source, name in page_map_rows()}
+
+
 def index_slugs() -> set[str]:
     return set(INDEX_SLUG.findall(strip_code(INDEX.read_text(encoding="utf-8"))))
 
 
 class SidebarHeadSourceTest(unittest.TestCase):
-    """The head links every top-level page and only top-level pages."""
+    """The head links every published page and only published pages."""
 
     def setUp(self) -> None:
         self.assertTrue(HEAD.exists(), "docs/wiki/_Sidebar-head.md is missing")
         self.text = HEAD.read_text(encoding="utf-8")
-        self.pages = set(top_level_pages())
+        self.pages = set(top_level_pages()) | (set(mapped_pages()) - LINKED_IN_TAIL)
 
-    def test_every_top_level_page_is_in_the_head(self) -> None:
+    def test_every_published_page_is_in_the_head(self) -> None:
         missing = sorted(self.pages - NOT_IN_HEAD - link_targets(self.text))
-        self.assertEqual(missing, [], "add these top-level docs pages to docs/wiki/_Sidebar-head.md")
+        self.assertEqual(missing, [], "add these pages to docs/wiki/_Sidebar-head.md")
 
-    def test_every_head_target_is_a_top_level_page(self) -> None:
+    def test_every_head_target_is_a_published_page(self) -> None:
         stray = sorted(link_targets(self.text) - self.pages)
-        self.assertEqual(stray, [], "docs/wiki/_Sidebar-head.md links pages that are not top-level docs")
+        self.assertEqual(stray, [], "docs/wiki/_Sidebar-head.md links pages the sync does not publish")
 
     def test_head_does_not_carry_the_boundary_line(self) -> None:
         lines = [line.rstrip("\r") for line in self.text.splitlines()]
@@ -110,6 +128,44 @@ class SidebarHeadSourceTest(unittest.TestCase):
         self.assertFalse(self.text.endswith("\n\n"))
 
 
+class PageMapTest(unittest.TestCase):
+    """Every page map row names an existing nested page and a Wiki name of its own."""
+
+    def test_mapped_sources_exist(self) -> None:
+        # Compared with the listed names, so a case difference also fails on Windows.
+        nested = {path.relative_to(ROOT).as_posix() for path in DOCS.glob("*/**/*.md")}
+        missing = sorted(source for source, _ in page_map_rows() if source not in nested)
+        self.assertEqual(missing, [], "docs/wiki/pages.tsv names files that are not nested docs pages")
+
+    def test_every_page_of_the_shared_folders_is_mapped(self) -> None:
+        expected = {
+            path.relative_to(ROOT).as_posix()
+            for folder in MAPPED_FOLDERS
+            for path in (DOCS / folder).glob("**/*.md")
+        }
+        missing = sorted(expected - {source for source, _ in page_map_rows()})
+        self.assertEqual(missing, [], "add these pages to docs/wiki/pages.tsv")
+
+    def test_wiki_names_follow_folder_and_file_name(self) -> None:
+        index = INDEX.relative_to(ROOT).as_posix()
+        wrong = [
+            f"{source}: {name}"
+            for source, name in page_map_rows()
+            if source != index and name != "-".join(Path(source).with_suffix("").parts[1:])
+        ]
+        self.assertEqual(wrong, [], "the Wiki page name is <folder>-<file name>")
+
+    def test_wiki_names_do_not_collide(self) -> None:
+        names = [*top_level_pages(), *(name for _, name in page_map_rows()), *index_slugs(), "_Sidebar"]
+        folded = [name.casefold() for name in names]
+        collisions = sorted({name for name in names if folded.count(name.casefold()) > 1})
+        self.assertEqual(collisions, [], "two sources claim the same Wiki page name")
+
+    def test_sources_are_mapped_once(self) -> None:
+        sources = [source for source, _ in page_map_rows()]
+        self.assertEqual(len(sources), len(set(sources)), "docs/wiki/pages.tsv maps a page twice")
+
+
 class DecisionIndexOwnershipTest(unittest.TestCase):
     """Index slugs are Wiki-only pages and never share a name with a docs-owned page."""
 
@@ -117,7 +173,7 @@ class DecisionIndexOwnershipTest(unittest.TestCase):
         self.assertTrue(index_slugs(), "docs/records/Decision-Structure.md names no Wiki entry")
 
     def test_index_slugs_do_not_collide_with_docs_pages(self) -> None:
-        collisions = sorted(index_slugs() & set(top_level_pages()))
+        collisions = sorted(index_slugs() & (set(top_level_pages()) | set(mapped_pages())))
         self.assertEqual(
             collisions,
             [],
@@ -129,34 +185,39 @@ class DecisionIndexOwnershipTest(unittest.TestCase):
         self.assertEqual(malformed, [], "Decision Structure entries are lowercase kebab-case")
 
     def test_index_keeps_its_wiki_page_name(self) -> None:
-        rows = [
-            row.split("\t")
-            for row in PAGE_MAP.read_text(encoding="utf-8").splitlines()
-            if row.strip() and not row.startswith("#")
-        ]
         self.assertIn(
-            ("docs/records/Decision-Structure.md", "Decision-Structure"),
-            [tuple(row[:2]) for row in rows],
+            ("docs/records/Decision-Structure.md", INDEX_PAGE),
+            page_map_rows(),
             "docs/wiki/pages.tsv must publish the index as the Wiki page Decision-Structure",
         )
 
 
 class MirroredLinkTest(unittest.TestCase):
-    """Relative links in mirrored pages resolve both in docs/ and on the flat Wiki."""
+    """Relative links in published pages resolve both in docs/ and on the flat Wiki."""
 
-    def test_relative_links_name_top_level_markdown_pages(self) -> None:
-        names = {path.name for path in top_level_pages().values()}
+    def broken_links(self, pages: list[Path], allowed: set[str]) -> list[str]:
         broken: list[str] = []
-        for path in [*top_level_pages().values(), INDEX]:
+        for path in pages:
             for target in sorted(set(MARKDOWN_LINK.findall(strip_code(path.read_text(encoding="utf-8"))))):
                 if "://" in target or target.startswith("#") or target.startswith("mailto:"):
                     continue
-                if target.split("#", 1)[0] not in names:
-                    broken.append(f"{path.name}: {target}")
+                if target.split("#", 1)[0] not in allowed:
+                    broken.append(f"{path.relative_to(ROOT).as_posix()}: {target}")
+        return broken
+
+    def test_relative_links_name_top_level_markdown_pages(self) -> None:
+        pages = top_level_pages().values()
         self.assertEqual(
-            broken,
+            self.broken_links([*pages], {path.name for path in pages}),
             [],
             "use a top-level docs/*.md target or a blob/main URL; the Wiki has no subfolders",
+        )
+
+    def test_mapped_pages_have_no_relative_links(self) -> None:
+        self.assertEqual(
+            self.broken_links([*mapped_pages().values()], set()),
+            [],
+            "use a blob/main URL; a mapped page has another name and folder on the Wiki",
         )
 
 

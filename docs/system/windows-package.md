@@ -2,7 +2,7 @@
 
 ## 目的
 
-Windows x64 の利用者が checkout と開発用 Python を用意せず、共有 MCP と通知領域の操作を使えるようにする。通常 wheel の境界は [runtime-wheel.md](runtime-wheel.md)、共有 MCP の意味は [shared-local-mcp.md](shared-local-mcp.md) に従う。この配布は検索と feedback の既定動作を変更しない。
+Windows x64 の利用者が checkout と開発用 Python を用意せず、共有 MCP と通知領域の操作を使えるようにする。通常 wheel の境界は [runtime-wheel.md](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/runtime-wheel.md)、共有 MCP の意味は [shared-local-mcp.md](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-local-mcp.md) に従う。この配布は検索と feedback の既定動作を変更しない。
 
 ## 成果物とバージョン
 
@@ -41,11 +41,11 @@ NumPy の `numpy.libs/libopenblas*.dll` はインストール済み wheel RECORD
 
 CPython の Windows EXE / DLL / PYD にリンクされた Microsoft Distributable Code の条件は、その配布物の `LICENSE.txt` に従う。standalone runtime DLL の除外と文書の同梱は、配布物全体の包括的な法的確認に代わるものではない。モデル weight は両版に含めない。別途取得する [E5 の固定 revision](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3) の model card は MIT、[v2-m3 の固定 revision](https://huggingface.co/BAAI/bge-reranker-v2-m3/tree/953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e) は Apache-2.0 と表示する。これはモデルをインストーラーで再配布しているという意味ではない。
 
-ビルド依存の version と取得元は [`packaging/windows/build.ps1`](../../packaging/windows/build.ps1) に固定する。Python package は PyPI、CUDA PyTorch は PyTorch の `cu128` wheel index、Inno Setup 6.7.3 は開発元の GitHub release から取得して SHA-256 を照合する。ユーザー配布の EXE にはコード署名を施していない。出力 digest は破損・取り違えの検査用で、発行元認証にはならない。
+ビルド依存の version と取得元は [`packaging/windows/build.ps1`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/packaging/windows/build.ps1) に固定する。Python package は PyPI、CUDA PyTorch は PyTorch の `cu128` wheel index、Inno Setup 6.7.3 は開発元の GitHub release から取得して SHA-256 を照合する。ユーザー配布の EXE にはコード署名を施していない。出力 digest は破損・取り違えの検査用で、発行元認証にはならない。
 
 ## 状態と登録
 
-v0.3.0 の共通ホーム・設定解決・明示移行・native 登録は [共通ホーム仕様](shared-home.md) を正本とする。操作は [Windows 導入ガイド](../guides/windows-installation.md) に記す。DB、管理ファイル、更新取得物、退避をユーザーの `.ntl` に集約する。インストーラーは DB、token、モデル、native 設定を自動移行・削除しない。
+v0.3.0 の共通ホーム・設定解決・明示移行・native 登録は [共通ホーム仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-home.md) を正本とする。操作は [Windows 導入ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-installation.md) に記す。DB、管理ファイル、更新取得物、退避をユーザーの `.ntl` に集約する。インストーラーは DB、token、モデル、native 設定を自動移行・削除しない。
 
 ## CI 受け入れ
 
@@ -72,7 +72,7 @@ verdict: passed
 
 成果物のキーは `cpu` と `cuda` の二つ。値は実機で確かめたインストーラーの SHA-256（64 桁の 16 進数。`sha256:` の前置きは任意）。
 
-公開は `.github/workflows/release.yml` を `main` で手で始めて行う。入力は受入の合格コメント（URL または id）だけで、候補のコミット、ハッシュ、版を入力として受け取らない。実体は [`packaging/windows/release_verified.py`](../../packaging/windows/release_verified.py)。次の順に照らし、一つでも合わない・見つからない・期限切れなら何も公開しない。
+公開は `.github/workflows/release.yml` を `main` で手で始めて行う。入力は受入の合格コメント（URL または id）だけで、候補のコミット、ハッシュ、版を入力として受け取らない。実体は [`packaging/windows/release_verified.py`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/packaging/windows/release_verified.py)。次の順に照らし、一つでも合わない・見つからない・期限切れなら何も公開しない。
 
 1. コメントがこのリポジトリの `acceptance` issue にあり、owner / member / collaborator が書き、上の行がそれぞれちょうど一つあり、`verdict: passed` で、`commit` が issue 本文の現在の候補と同じであること。
 2. そのコミットの `packaging/windows/release-version.txt` から版を読み、タグを `v<version>` とする。そのタグも、そのタグの Release（draft を含む）もまだ無いこと。

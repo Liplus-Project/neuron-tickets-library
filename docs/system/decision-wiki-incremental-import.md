@@ -1,10 +1,10 @@
 # Decision Wiki 差分取り込み
 
-[製品仕様](README.md)
+[製品仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/README.md)
 
 ## 境界
 
-既存の judgment store（例: `~/.ntl/db/knowledge.db`）を作り直さずに、Li+ と NTL の Decision Structure Wiki のうち索引に載った判断の差分だけを取り込む。索引に載らないページは読まない。索引と identity の規則は [Decision Wiki pilot migration](../decision-wiki-pilot-migration.md) と同じで、identity は `<repository-name>:<slug>`。NTL だけは今のリポジトリ名ではなく、改名の前の `neuron-graph-rag:<slug>` を使い続け、provenance の `repository` も `Liplus-Project/neuron-graph-rag` のままにする。索引と辺のリンクは新旧どちらの名前でも同じ判断を指す。改名の前に取り込んだ store に対しては、索引の Node 列のリンクの名前が変わっただけなら差分とみなさず、書き込みも `wiki_url` の書き換えもしない。ページの本文や索引の resolution の中のリンクが書き換わったときは、下の判定のとおり wiki 側の変更として扱う。版を足すとき、`wiki_url` は索引に書かれたリンクになる。
+既存の judgment store（例: `~/.ntl/db/knowledge.db`）を作り直さずに、Li+ と NTL の Decision Structure Wiki のうち索引に載った判断の差分だけを取り込む。索引に載らないページは読まない。索引と identity の規則は [Decision Wiki pilot migration](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/decision-wiki-pilot-migration.md) と同じで、identity は `<repository-name>:<slug>`。NTL だけは今のリポジトリ名ではなく、改名の前の `neuron-graph-rag:<slug>` を使い続け、provenance の `repository` も `Liplus-Project/neuron-graph-rag` のままにする。索引と辺のリンクは新旧どちらの名前でも同じ判断を指す。改名の前に取り込んだ store に対しては、索引の Node 列のリンクの名前が変わっただけなら差分とみなさず、書き込みも `wiki_url` の書き換えもしない。ページの本文や索引の resolution の中のリンクが書き換わったときは、下の判定のとおり wiki 側の変更として扱う。版を足すとき、`wiki_url` は索引に書かれたリンクになる。
 
 書き込みは MCP の `write_judgment` と同じ domain API（`JudgmentGraph.add` / `supersede` / `reconcile_supersedes` / `update` / `archive`）を通す。judgment、revision、relation と、検索に使う `nodes` / `edges` の projection は同じ transaction で更新される。DB ファイルはその場で開いて更新し、作り直しや差し替えはしない。存在しない DB は作らない。
 
@@ -47,7 +47,7 @@ python tools/import_decision_wikis_incremental.py `
 ```
 
 - 既定は dry run。読み取り専用の接続で計画を作って JSON で出力し、DB には書かない。
-- `--write` を付けたときだけ書く。書く操作が無ければ何もしない。書く操作がある場合は、SQLite の online backup API で DB と同じフォルダに `<DB名>.pre-wiki-increment-<UTC時刻>.db` を作り、その integrity を確認する。store を開くとき、`superseded_by` に UNIQUE 制約が残る古い schema はこの backup の後に作り直される（[Canonical SQLite judgment graph](../canonical-sqlite-judgment-graph.md)）。次に `BEGIN IMMEDIATE` の 1 transaction の中で計画を作り直して適用し、commit の前に `tools/judgment_graph.py integrity` と同じ検査を通す。どこかで失敗すれば全体を rollback する。
+- `--write` を付けたときだけ書く。書く操作が無ければ何もしない。書く操作がある場合は、SQLite の online backup API で DB と同じフォルダに `<DB名>.pre-wiki-increment-<UTC時刻>.db` を作り、その integrity を確認する。store を開くとき、`superseded_by` に UNIQUE 制約が残る古い schema はこの backup の後に作り直される（[Canonical SQLite judgment graph](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/canonical-sqlite-judgment-graph.md)）。次に `BEGIN IMMEDIATE` の 1 transaction の中で計画を作り直して適用し、commit の前に `tools/judgment_graph.py integrity` と同じ検査を通す。どこかで失敗すれば全体を rollback する。
 - 書いた版は取り込み記録になるため、wiki が変わらない限り再実行しても何も書かない。
 - 本文の差分の判定はページの hash と索引の resolution だけで行う。辺の読み方が変わって（`relates to` の取り込みなど）ページの変わっていない判断に新しく読めた辺は、本文を変えずに `add_edges` で足す。足した後は store の relation が wiki の辺を含むため、再実行しても何も書かない。
 

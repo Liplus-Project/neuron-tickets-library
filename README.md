@@ -96,7 +96,7 @@ ntlib-mcp --database /absolute/path/to/knowledge.db
 - 共有 HTTP（`--http`）: `http://127.0.0.1:8765/mcp/` で待ち受けます。32 文字以上の非公開 base64url token を環境変数 `NTL_MCP_HTTP_BEARER_TOKEN` に置き、client は `Authorization: Bearer <token>` を送ります。
 - `--shared`: stdio を共有 HTTP サービスへ中継し、なければ起動します。複数の AI セッションが一つの本体と一つのデータベースを使います。Windows 版の登録はこの形です。
 
-詳しくは [共有ローカル MCP の接続時起動と停止](docs/guides/shared-local-mcp.md) と [共有ローカル MCP 仕様](docs/specifications/shared-local-mcp.md) を参照してください。端末の外への公開や remote 配置は扱いません。
+詳しくは [共有ローカル MCP の接続時起動と停止](docs/guides/shared-local-mcp.md) と [共有ローカル MCP 仕様](docs/system/shared-local-mcp.md) を参照してください。端末の外への公開や remote 配置は扱いません。
 
 一般的な MCP client への登録例です。
 
@@ -124,7 +124,7 @@ ntlib-mcp --database /absolute/path/to/knowledge.db
 | | `search_judgments` / `get_judgment` / `traverse_judgments` | 判断を読む。検索の trace や feedback を保存しない |
 | | `read_relation_type_registry` / `write_relation_type_registry` | 判断どうしの関係の種類の登録簿 |
 
-CUDA 検索を有効にした場合は `search_cuda_shortlist` と `update_cuda_shortlist_cache` も加わります。各 tool の schema と説明の正本は [docs/optional-mcp-interface.md](docs/optional-mcp-interface.md) です。
+CUDA 検索を有効にした場合は `search_cuda_shortlist` と `update_cuda_shortlist_cache` も加わります。各 tool の schema と説明の正本は [docs/system/optional-mcp-interface.md](docs/system/optional-mcp-interface.md) です。
 
 運用ルールの印を付けたチケットは、接続先のデータベースから番号の昇順で最大10件が説明文に載ります。上限は `~/.ntl/config.json` の `operating_rule_limit` で変えられ、`0` で載せません。
 
@@ -137,7 +137,7 @@ MCP と CLI は次の順でデータベースを決めます。
 3. `~/.ntl/config.json` の `database`（相対パスは `~/.ntl` 基準）
 4. `~/.ntl/db/knowledge.db`
 
-file-backed のデータベースは WAL と 5 秒の busy timeout を使い、同じ PC のプロセス間の読み書きを SQLite のトランザクションで直列化します。ネットワークドライブやクラウド同期フォルダは対象外です。詳細は [共通ホーム仕様](docs/specifications/shared-home.md) を参照してください。
+file-backed のデータベースは WAL と 5 秒の busy timeout を使い、同じ PC のプロセス間の読み書きを SQLite のトランザクションで直列化します。ネットワークドライブやクラウド同期フォルダは対象外です。詳細は [共通ホーム仕様](docs/system/shared-home.md) を参照してください。
 
 別の場所にある既存のデータベースは自動では動かしません。上書きせずに一回だけコピーするには次を使います。source の整合性を確かめ、SQLite の backup API で backup と destination を作り、両方を再検証します。既存の destination か backup があれば何も書かずに止まります。
 
@@ -158,7 +158,7 @@ python tools/migrate_database.py \
 | `ntlib eval` | 5 文書・3 query の小さな corpus で、グラフなしの検索とグラフつき検索の順位を比べる |
 | `ntlib benchmark --fixture ... --gold ...` | 固定した実 corpus の benchmark を回す |
 
-`expire-nodes` の期限は最後に成功して使われた時刻（未使用なら取り込んだ時刻）から数え、検索に当たっただけでは延びません。チケットと判断記録は対象外です。詳しい条件は [知識の保存と期限切れの要求仕様](docs/requirements/knowledge-store.md) の R-5〜R-7 にあります。`eval` と `benchmark` は機構の確認用で、一般的な検索品質を示すものではありません（[観測記録](docs/real-corpus-benchmark.md)）。
+`expire-nodes` の期限は最後に成功して使われた時刻（未使用なら取り込んだ時刻）から数え、検索に当たっただけでは延びません。チケットと判断記録は対象外です。詳しい条件は [知識の保存と期限切れの要求仕様](docs/requirements/knowledge-store.md) の R-5〜R-7 にあります。`eval` と `benchmark` は機構の確認用で、一般的な検索品質を示すものではありません（[観測記録](docs/records/real-corpus-benchmark.md)）。
 
 ## Python から使う
 
@@ -220,11 +220,11 @@ entry score + graph activation --> ranked results + path explanation
 
 `search_channels()` は、BM25 だけの順位と関係（グラフ）だけの順位を別々の列で返します。feedback を安定させる opt-in の設定（evidence quorum、sibling normalization、confirmed-outcome reinforcement など）は既定では無効です。それぞれの仕組みと評価は次の文書にあります。
 
-- [MCP feedback 安定化設定](docs/mcp-feedback-stabilization-settings.md)
-- [Evidence-gated local feedback reinforcement](docs/evidence-gated-local-feedback-reinforcement.md)
-- [Confirmed-outcome feedback reinforcement](docs/confirmed-outcome-feedback-reinforcement.md)
-- [Outcome-driven feedback deactivation](docs/outcome-driven-feedback-deactivation.md)
-- [Sibling relation feedback normalization](docs/sibling-relation-feedback-normalization.md)
+- [MCP feedback 安定化設定](docs/system/mcp-feedback-stabilization-settings.md)
+- [Evidence-gated local feedback reinforcement](docs/system/evidence-gated-local-feedback-reinforcement.md)
+- [Confirmed-outcome feedback reinforcement](docs/system/confirmed-outcome-feedback-reinforcement.md)
+- [Outcome-driven feedback deactivation](docs/system/outcome-driven-feedback-deactivation.md)
+- [Sibling relation feedback normalization](docs/system/sibling-relation-feedback-normalization.md)
 
 ## 旧名 Neuron Graph RAG（NGR）からの移行
 
@@ -247,7 +247,7 @@ v0.5.0 で名前を NGR から NTL に変えました。コマンドは `ntlib` 
 
 ## 文書
 
-- [文書索引](docs/README.md)（製品仕様・利用と運用・設計・実験と観測・意思決定）
+- [文書索引](docs/README.md)（要求仕様・仕様と設計・利用と運用・記録）
 - [要求仕様](docs/requirements/README.md)
 - [セキュリティ](SECURITY.md)
 

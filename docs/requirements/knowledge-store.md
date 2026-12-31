@@ -16,11 +16,11 @@
 
 ## 適用範囲
 
-- 対象は検索用のノードとエッジ。チケットは[共有チケット型ナレッジベース](shared-ticket-knowledge-base.md)、判断は[判断の記録](judgment-graph.md)が定める。判断のノードは期限切れの対象にしない。
+- 対象は検索用のノードとエッジ。チケットは[共有チケット型ナレッジベース](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/shared-ticket-knowledge-base.md)、判断は[判断の記録](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/judgment-graph.md)が定める。判断のノードは期限切れの対象にしない。
 - 公開 API は特定のデータ源に依存しない。本文と metadata の中身は、呼び出し側が決める。
 - 出典の `writer` は自己申告で、認証済みの身元ではない。URL の先があるかどうかは確かめない。
 - 出典について、古いノードへの推測での補完、判断の `metadata.provenance` の変更、時刻の更新、schema の移行は行わない。
-- 出典を付けて取り込めるのは Python API だけ。MCP には取り込みの tool が無い。MCP の返し方は [Optional MCP Feedback Interface](../optional-mcp-interface.md#ノードの出典metadata) に書いてある。
+- 出典を付けて取り込めるのは Python API だけ。MCP には取り込みの tool が無い。MCP の返し方は [Optional MCP Feedback Interface](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/optional-mcp-interface.md#ノードの出典metadata) に書いてある。
 - 確信度と事実性は「正しさ」の側、重みは「使われ方」の側の値で、混ぜない。確信度は保存して結果に添えるだけで、順位には使わない。
 
 ## 合格条件
@@ -36,13 +36,13 @@
 
 ## 確認方法
 
-- **R-1・R-4** [`PersistenceTest`](../../tests/test_engine.py) の `test_nodes_edges_and_history_survive_reopen`。値の範囲の拒否を直接確かめるテストは無い。
-- **R-2・R-3** [`NodeProvenanceTest`](../../tests/test_node_provenance.py)。同時の書き込みは `test_omitted_key_waits_for_concurrent_writer`。
-- **R-5** [`NodeUsageClockTest`](../../tests/test_node_expiry.py) と `LegacyDatabaseMigrationTest`。
-- **R-6・R-7** [`NodeExpiryTest`](../../tests/test_node_expiry.py) と `ExpireNodesCliTest`。
+- **R-1・R-4** [`PersistenceTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_engine.py) の `test_nodes_edges_and_history_survive_reopen`。値の範囲の拒否を直接確かめるテストは無い。
+- **R-2・R-3** [`NodeProvenanceTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_node_provenance.py)。同時の書き込みは `test_omitted_key_waits_for_concurrent_writer`。
+- **R-5** [`NodeUsageClockTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_node_expiry.py) と `LegacyDatabaseMigrationTest`。
+- **R-6・R-7** [`NodeExpiryTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_node_expiry.py) と `ExpireNodesCliTest`。
 
 ## 実現
 
-- [保存と schema](../../src/neuron_tickets_library/storage.py)
-- [取り込みと期限切れの API](../../src/neuron_tickets_library/engine.py)
-- [CLI](../../src/neuron_tickets_library/cli.py)
+- [保存と schema](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/storage.py)
+- [取り込みと期限切れの API](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/engine.py)
+- [CLI](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/cli.py)

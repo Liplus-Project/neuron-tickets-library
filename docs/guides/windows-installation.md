@@ -73,7 +73,7 @@ CUDA を有効にする例は次のとおり。CUDA を使わない場合は CUD
 JSON の相対 path は `.ntl` 基準。DB、port、CUDA は CLI > `NTL_DATABASE` / `NTL_PORT` /
 `NTL_CUDA_*` > JSON > 既定値。起動・停止・トレイ再開が同じ resolver を使う。
 中央設定を変更する前に全クライアントとトレイを終了する。
-固定モデルの配置は [CUDA ガイド](cuda-shortlist-retrieval.md) に従う。モデルはインストーラー更新対象に含まれない。
+固定モデルの配置は [CUDA ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/cuda-shortlist-retrieval.md) に従う。モデルはインストーラー更新対象に含まれない。
 
 秘密 token はユーザー環境変数 `NTL_MCP_HTTP_BEARER_TOKEN` にだけ生成・保持する。
 設定時に Explorer へ環境変更を通知する。既に起動している全クライアントと起動元の端末を終了し、
@@ -127,7 +127,7 @@ project 登録もそのまま起動できる。移行期間中、NTL は `NTL_*`
 管理ログ、paused、lock、トレイ marker、更新設定・取得物は `.ntl` 内。
 中央ファイルなしの旧明示 DB 登録では、旧監視入口に対応する一時的な `.ngrdb` marker hard-link を作り、トレイ終了時に消す。
 
-更新の size / SHA-256 検証付き取得は [更新ガイド](windows-verified-updates.md) を参照する。
+更新の size / SHA-256 検証付き取得は [更新ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-verified-updates.md) を参照する。
 導入先の初期値は今 NTL が入っている場所になるので、そのまま進めて同じ導入先へ更新する。AI クライアントが動いたままでも、セットアップが共有 NTL の接続とトレイを終了してから入れ替える。
 終了する接続の件数はインストール前の確認画面に出る。更新が終わったら、Claude Code / Codex などの AI クライアントを再起動する。
 DB、token、cache、モデルを削除しない。

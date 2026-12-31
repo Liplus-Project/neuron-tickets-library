@@ -6,4 +6,4 @@ Windows 配布版で共有 MCP に接続すると、通知領域の NTL アイ�
 
 **インストーラーは未署名です。** NTL は取得・検証まで行い、インストーラーを自動実行しない。適用する場合は release ページを確認し、トレイの `Exit` で共有 MCP と旧トレイを終了する。続いて保存済みセットアップを手動実行し、MCP の再接続で起動を確認する。停止前から接続していた AI クライアントは接続し直す。DB、token、モデル、cache、MCP 設定は更新確認・取得で変更しない。インストール後に同じ DB と MCP 設定を確認する。
 
-セットアップの署名確認、正常停止と再起動を含む自動適用は未提供。詳細な安全境界は[検証付き更新の仕様](../specifications/windows-verified-updates.md)を参照。
+セットアップの署名確認、正常停止と再起動を含む自動適用は未提供。詳細な安全境界は[検証付き更新の仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/windows-verified-updates.md)を参照。
