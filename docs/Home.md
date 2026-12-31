@@ -10,9 +10,9 @@ Neuron Tickets Library（NTL）は、ハイブリッド検索、型付き知識�
 
 ## 実験と契約
 
-- [Optional MCP feedback interface](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/optional-mcp-interface.md)
-- [D1 corpus fixture](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/d1-corpus-fixture.md)
-- [Real-corpus benchmark](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/real-corpus-benchmark.md)
-- [Evidence-gated local feedback reinforcement](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/evidence-gated-local-feedback-reinforcement.md)
+- [Optional MCP feedback interface](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/optional-mcp-interface.md)
+- [D1 corpus fixture](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/d1-corpus-fixture.md)
+- [Real-corpus benchmark](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/real-corpus-benchmark.md)
+- [Evidence-gated local feedback reinforcement](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/evidence-gated-local-feedback-reinforcement.md)
 
 Wiki には docs-owned の正本だけを同期します。Decision Structure entry と、サイドバーの判断構造 section は Wiki-only として、docs の同期対象から分離して維持します。サイドバーのナビゲーション部分は `docs/wiki/_Sidebar-head.md` から同期します。

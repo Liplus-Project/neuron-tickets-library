@@ -1,8 +1,8 @@
 # 接続時に共有ローカル MCP を起動する
 
-Windows セットアップ EXE から導入する場合は [Windows 版の導入・更新・削除](windows-installation.md)を参照する。このページの `pip install` と `python -m` は通常 wheel 向け。
+Windows セットアップ EXE から導入する場合は [Windows 版の導入・更新・削除](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-installation.md)を参照する。このページの `pip install` と `python -m` は通常 wheel 向け。
 
-中央設定・旧 DB 移行・Windows 共通登録は [共通ホーム仕様](../specifications/shared-home.md) と [Windows 導入ガイド](windows-installation.md) に従う。v0.2.1 の `.ngrdb` は復旧用旧領域。
+中央設定・旧 DB 移行・Windows 共通登録は [共通ホーム仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-home.md) と [Windows 導入ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-installation.md) に従う。v0.2.1 の `.ngrdb` は復旧用旧領域。
 
 ## Codex と Claude Code に登録する
 
@@ -30,7 +30,7 @@ Codex の `[mcp_servers.ntl-shared]` に `env_vars = ["NTL_MCP_HTTP_BEARER_TOKEN
 
 Windows での接続時起動には、OS 標準の Windows PowerShell と WMI が使用できる環境が必要。クライアントが stdio プロキシを強制終了しても共有サービスを残すために使う。起動できない場合は Windows PowerShell と WMI の利用可否を確認する。
 
-Windows では初回接続で NTL のトレイアイコンも一つ起動する。通知領域のアイコンをクリックすると、`Running`（稼働中）、`Stopped`（停止中）、`Unavailable`（本体に接続不可）が表示される。`Stop and release GPU` は共有本体を終了して DB と CUDA retriever を閉じる。停止中の MCP 再接続は「トレイで Resume を選ぶ」というエラーで失敗し、本体は起動しない。`Resume` を選ぶと本体を再起動するので、停止前から接続していた AI は接続し直す。`Exit` は本体とトレイを終了し、次の MCP 接続時には自動起動できる状態に戻す。`MCP の登録...` は Codex と Claude に `ntl-shared` を登録する日本語の画面を開く（[Windows 導入ガイド](windows-installation.md)）。ログイン時の自動起動、Windows Service 登録、管理者権限は不要。
+Windows では初回接続で NTL のトレイアイコンも一つ起動する。通知領域のアイコンをクリックすると、`Running`（稼働中）、`Stopped`（停止中）、`Unavailable`（本体に接続不可）が表示される。`Stop and release GPU` は共有本体を終了して DB と CUDA retriever を閉じる。停止中の MCP 再接続は「トレイで Resume を選ぶ」というエラーで失敗し、本体は起動しない。`Resume` を選ぶと本体を再起動するので、停止前から接続していた AI は接続し直す。`Exit` は本体とトレイを終了し、次の MCP 接続時には自動起動できる状態に戻す。`MCP の登録...` は Codex と Claude に `ntl-shared` を登録する日本語の画面を開く（[Windows 導入ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-installation.md)）。ログイン時の自動起動、Windows Service 登録、管理者権限は不要。
 
 ```powershell
 C:\path\to\python.exe -m neuron_tickets_library_mcp --stop
@@ -76,7 +76,7 @@ codex mcp add ntl-local --url http://127.0.0.1:8765/mcp/ --bearer-token-env-var 
 
 ## CUDA shortlist を明示的に使う
 
-[CUDA API ガイド](cuda-shortlist-retrieval.md)に従い、固定 revision の E5 ONNX と v2-m3 モデルをローカルに配置する。CUDA 対応 PyTorch、`numpy`、`onnxruntime`、`tokenizers`、`transformers` は別途導入する。通常 wheel / MCP extra は CUDA やモデル weight を同梱しない。
+[CUDA API ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/cuda-shortlist-retrieval.md)に従い、固定 revision の E5 ONNX と v2-m3 モデルをローカルに配置する。CUDA 対応 PyTorch、`numpy`、`onnxruntime`、`tokenizers`、`transformers` は別途導入する。通常 wheel / MCP extra は CUDA やモデル weight を同梱しない。
 
 ```powershell
 neuron-tickets-library-mcp --http `
@@ -88,4 +88,4 @@ neuron-tickets-library-mcp --http `
 
 モデル path は例であり、利用者が実際に配置した絶対 path を渡す。最初に MCP tool `update_cuda_shortlist_cache` を呼び、corpus の更新後も呼び直す。続いて `search_cuda_shortlist` に `contract_version: "ntl.mcp.feedback/v1"` と `query` を渡す。モデルは最初の検索時に読み込み、プロセス終了まで同じ retriever で再利用する。未設定、CUDA 不可、モデル欠落、古い cache は検索失敗として返る。通常の `search` は CUDA を使わず従来の feedback trace を返す。
 
-現段階では token を共有する同一ユーザーのローカル利用を想定する。HTTP は OS ユーザーの身元を検査しないため、token を知る端末内の別プロセスも書き込み tool を使える。token が漏れたら新しい値を生成し、サービスとクライアントを再起動する。他端末への公開と remote deployment は提供しない。Windows インストーラーは [別ガイド](windows-installation.md)を参照する。CUDA 検索中は同期処理が HTTP の他の tool 呼び出しを待たせる。モデルの VRAM と E5 cache のディスク容量が別途必要になる。
+現段階では token を共有する同一ユーザーのローカル利用を想定する。HTTP は OS ユーザーの身元を検査しないため、token を知る端末内の別プロセスも書き込み tool を使える。token が漏れたら新しい値を生成し、サービスとクライアントを再起動する。他端末への公開と remote deployment は提供しない。Windows インストーラーは [別ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-installation.md)を参照する。CUDA 検索中は同期処理が HTTP の他の tool 呼び出しを待たせる。モデルの VRAM と E5 cache のディスク容量が別途必要になる。

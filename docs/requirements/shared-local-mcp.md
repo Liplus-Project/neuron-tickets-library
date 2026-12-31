@@ -18,29 +18,29 @@
 - 手動 `--http` と `--shared` の HTTP 本体が対象。接続時起動と stdio からの中継は `--shared` の機能。直接 stdio は token なしで引き続き利用できる。
 - トレイは Windows の対話型セッションで `--shared` を使う場合に限る。Windows での接続時起動には Windows PowerShell と WMI が必要。
 - CUDA は別途用意した実行環境、キャッシュパス、固定 E5・v2-m3 スナップショットを使う opt-in 機能。外部ネットワークへの公開、remote 配置、複数 worker、インストーラー自体は対象外。
-- [接続・運用ガイド](../guides/shared-local-mcp.md)と[既存のサービス仕様](../specifications/shared-local-mcp.md)を参照。DB パスの優先順位と旧 DB 移行は[共通ホーム仕様](../specifications/shared-home.md)を参照。
+- [接続・運用ガイド](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/shared-local-mcp.md)と[既存のサービス仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-local-mcp.md)を参照。DB パスの優先順位と旧 DB 移行は[共通ホーム仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-home.md)を参照。
 
 ## 合格条件
 
 - **R-1** 既定の接続先は `http://127.0.0.1:8765/mcp/`。ポート変更後も bind 先は `127.0.0.1`。環境変数 `NTL_MCP_HTTP_BEARER_TOKEN` が欠落または不正なら DB を開く前に起動を拒否する。`/mcp/` への認証ヘッダーが欠落・不一致・重複なら `401`。認証済みでも MCP の Host / Origin 制限を適用する。token は URL、起動引数、ログに含めない。
 - **R-2** 同時に接続したクライアントは同じ PID と DB を共有し、一方の切断後もサービスを使える。中継した tool 一覧と呼び出し結果は HTTP 側と一致する。別サービスがポートを占有している場合や token、DB、CUDA 設定、feedback policy が合わない場合は診断を返し、中継しない。
 - **R-3** `--stop` は認証と DB の一致を確認して停止を要求し、プロセス終了を待つ。次の接続で起動できる。トレイの停止操作後は `--shared` が再開を求めるエラーを返す。`Resume` で本体を起動し、失敗すれば停止状態へ戻す。`Exit` は本体とトレイを終了して停止状態を解除する。停止前の MCP セッションを使っていたクライアントは再接続する。
-- **R-4** 指定元は `~/.ntl/config.json`。既定は無効。不正な型・範囲・組合せは DB を開く前に拒否する。有効な設定は `search` の `effective_config_provenance` と認証済みサービス identity の `config.feedback` で確認できる。選べるのは soft-start、outcome-driven deactivation、sibling normalization で、confirmed-only と証拠の数（evidence quorum）は選べない。検証は単体の stdio CLI と同じ規則で、項目と範囲は[共通ホーム仕様](../specifications/shared-home.md)が定める。項目が無い、`false`、sibling normalization が `0` のときは、既定と同じ設定と実効値になる。設定が違うプロセスへは接続しない。コアのライブラリ、直接 stdio の既定値、登録した `--shared` の引数は変えない。
+- **R-4** 指定元は `~/.ntl/config.json`。既定は無効。不正な型・範囲・組合せは DB を開く前に拒否する。有効な設定は `search` の `effective_config_provenance` と認証済みサービス identity の `config.feedback` で確認できる。選べるのは soft-start、outcome-driven deactivation、sibling normalization で、confirmed-only と証拠の数（evidence quorum）は選べない。検証は単体の stdio CLI と同じ規則で、項目と範囲は[共通ホーム仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-home.md)が定める。項目が無い、`false`、sibling normalization が `0` のときは、既定と同じ設定と実効値になる。設定が違うプロセスへは接続しない。コアのライブラリ、直接 stdio の既定値、登録した `--shared` の引数は変えない。
 - **R-5** CUDA tool を使う場合は corpus 更新後に `update_cuda_shortlist_cache` を実行する。キャッシュが古い場合は検索が失敗する。CUDA 未設定時は `cuda_unavailable` を返し、CUDA 利用不能・モデル欠落・実行時失敗でもモデルの自動取得や CPU への切り替えを行わない。`search_cuda_shortlist` は shortlist の順位を返し、feedback trace を発行せずグラフを強化しない。
 
 ## 確認方法
 
-- **R-1** [`MCPHttpTest`](../../tests/test_mcp_adapter.py) の `test_two_clients_share_one_database_and_reject_foreign_host_origin` と `test_http_requires_token_before_opening_db_and_stdio_stays_available` で HTTP の認証・Host / Origin と起動時の拒否を確認する。
-- **R-2** [`MCPSharedProxyTest`](../../tests/test_mcp_adapter.py) の `test_two_stdio_clients_start_one_service_and_survive_first_exit` と `test_missing_token_and_foreign_port_fail_before_database_open` で共有起動、切断後の継続、異なる token・DB とポート占有への拒否を確認する。
-- **R-3** [`test_two_stdio_clients_start_one_service_and_survive_first_exit` と `test_tray_stop_latches_until_resume`](../../tests/test_mcp_adapter.py) で CLI 停止および Windows の停止・再開を確認する。Windows 通知領域での手動操作と実機の GPU メモリ解放は未確認。
-- **R-4** [共有ホーム MCP テスト](../../tests/test_shared_home_mcp.py)の `test_proxy_identity_carries_config_feedback_policy` と `test_http_service_builds_engine_config_and_identity_from_config` で identity と実効設定を確認し、[`test_invalid_feedback_policy_is_rejected_like_the_stdio_cli`](../../tests/test_shared_home.py) で中央設定の拒否条件を確認する。
-- **R-5** [`test_cuda_tool_uses_one_retriever_and_keeps_default_search`](../../tests/test_mcp_adapter.py) は代替 retriever で tool と通常検索の分離を確認する。[CUDA の単体テスト](../../tests/test_cuda_shortlist_retrieval.py)は CUDA 不可とローカルモデル欠落時の失敗を確認する。実 GPU とモデルを使った検索および古いキャッシュからの復旧は、[CUDA 運用手順](../guides/shared-local-mcp.md#cuda-shortlist-を明示的に使う)に沿った実機確認が未実施。
+- **R-1** [`MCPHttpTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_mcp_adapter.py) の `test_two_clients_share_one_database_and_reject_foreign_host_origin` と `test_http_requires_token_before_opening_db_and_stdio_stays_available` で HTTP の認証・Host / Origin と起動時の拒否を確認する。
+- **R-2** [`MCPSharedProxyTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_mcp_adapter.py) の `test_two_stdio_clients_start_one_service_and_survive_first_exit` と `test_missing_token_and_foreign_port_fail_before_database_open` で共有起動、切断後の継続、異なる token・DB とポート占有への拒否を確認する。
+- **R-3** [`test_two_stdio_clients_start_one_service_and_survive_first_exit` と `test_tray_stop_latches_until_resume`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_mcp_adapter.py) で CLI 停止および Windows の停止・再開を確認する。Windows 通知領域での手動操作と実機の GPU メモリ解放は未確認。
+- **R-4** [共有ホーム MCP テスト](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_shared_home_mcp.py)の `test_proxy_identity_carries_config_feedback_policy` と `test_http_service_builds_engine_config_and_identity_from_config` で identity と実効設定を確認し、[`test_invalid_feedback_policy_is_rejected_like_the_stdio_cli`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_shared_home.py) で中央設定の拒否条件を確認する。
+- **R-5** [`test_cuda_tool_uses_one_retriever_and_keeps_default_search`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_mcp_adapter.py) は代替 retriever で tool と通常検索の分離を確認する。[CUDA の単体テスト](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_cuda_shortlist_retrieval.py)は CUDA 不可とローカルモデル欠落時の失敗を確認する。実 GPU とモデルを使った検索および古いキャッシュからの復旧は、[CUDA 運用手順](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/shared-local-mcp.md#cuda-shortlist-を明示的に使う)に沿った実機確認が未実施。
 
 ## 実現
 
-- [HTTP 起動・認証・サービス終了](../../src/neuron_tickets_library_mcp/http_server.py)
-- [接続時起動・identity 照合・stdio 中継](../../src/neuron_tickets_library_mcp/shared_proxy.py)
-- [Windows トレイ制御](../../src/neuron_tickets_library_mcp/tray_controller.py)
-- [中央設定](../../src/neuron_tickets_library/user_config.py)
-- [MCP tool 契約と処理](../../src/neuron_tickets_library_mcp/server.py)
-- [CUDA shortlist 検索とキャッシュ](../../src/neuron_tickets_library/cuda_shortlist_retrieval.py)
+- [HTTP 起動・認証・サービス終了](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library_mcp/http_server.py)
+- [接続時起動・identity 照合・stdio 中継](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library_mcp/shared_proxy.py)
+- [Windows トレイ制御](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library_mcp/tray_controller.py)
+- [中央設定](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/user_config.py)
+- [MCP tool 契約と処理](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library_mcp/server.py)
+- [CUDA shortlist 検索とキャッシュ](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/cuda_shortlist_retrieval.py)

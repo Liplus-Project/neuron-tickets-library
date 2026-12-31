@@ -67,7 +67,7 @@ def _one_line(text: str, key: str) -> str:
 
 
 def parse_record(body: str) -> dict:
-    """The result lines of an acceptance comment (docs/specifications/windows-package.md):
+    """The result lines of an acceptance comment (docs/system/windows-package.md):
 
         commit: <40-digit SHA>
         cpu: <SHA-256 of NTL-<version>-windows-x64-cpu-setup.exe>

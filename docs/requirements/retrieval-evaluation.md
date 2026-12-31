@@ -28,10 +28,10 @@
 
 ## 適用範囲
 
-- `eval` と `benchmark` は仕組みを確かめる物で、一般のデータでの検索の質は示さない。観測した値と限界は[実コーパスの benchmark](../real-corpus-benchmark.md) にある。
-- D1 は、欠けや切り詰めのある検索用の写しである。履歴の正本は GitHub とする。取得の手順と変換の細目は [D1 corpus fixture](../d1-corpus-fixture.md) が定める。
+- `eval` と `benchmark` は仕組みを確かめる物で、一般のデータでの検索の質は示さない。観測した値と限界は[実コーパスの benchmark](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/real-corpus-benchmark.md) にある。
+- D1 は、欠けや切り詰めのある検索用の写しである。履歴の正本は GitHub とする。取得の手順と変換の細目は [D1 corpus fixture](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/records/d1-corpus-fixture.md) が定める。
 - CI は、固定した結果を作り直して一致することを見る。検索の質の数値は合否に使わない。
-- 研究用だった評価の手順と道具は #309 で削除した。[対応表](README.md#要件番号との対応)の欠番がそれに当たる。
+- 研究用だった評価の手順と道具は #309 で削除した。[対応表](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/README.md#要件番号との対応)の欠番がそれに当たる。
 
 ## 合格条件
 
@@ -47,14 +47,14 @@
 
 ## 確認方法
 
-- **R-1〜R-5** [`RealCorpusBenchmarkContractTest`](../../tests/test_real_corpus_benchmark.py)。Python 3.11 の全テストに加え、3.12 と 3.14 でも同じ結果になることを [`ci.yml`](../../.github/workflows/ci.yml) で見る。
+- **R-1〜R-5** [`RealCorpusBenchmarkContractTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_real_corpus_benchmark.py)。Python 3.11 の全テストに加え、3.12 と 3.14 でも同じ結果になることを [`ci.yml`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/.github/workflows/ci.yml) で見る。
 - **R-6** の、もう一度取得して同じになることの自動テストは無い。D1 への接続と認証が要り、今回も取り直していない。
-- **R-7〜R-9** [`ReadOnlyGuardTest`・`FixtureTransformTest`・`RealCorpusFixtureTest`](../../tests/test_d1_fixture.py)。固定した実データでの取り込み、検索、時刻の metadata、活性、強化も `RealCorpusFixtureTest` で見る。
-- **R-10** [`RealCorpusBenchmarkContractTest`](../../tests/test_real_corpus_benchmark.py) の `test_fixture_is_canonical_connected_and_matches_gold_nodes`。
-- **R-11** [`VerticalSliceTest`](../../tests/test_cli_and_eval.py)。CLI の三つのコマンドは、まっさらな環境に入れた wheel でも [`RuntimeWheelTest`](../../tests/test_runtime_wheel.py) が動かす。CI は、入れた直後の環境で全テストと `eval` を実行する。手元での選び方は[テスト選択の要件と実行方法](../guides/test-suites.md)にある。
+- **R-7〜R-9** [`ReadOnlyGuardTest`・`FixtureTransformTest`・`RealCorpusFixtureTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_d1_fixture.py)。固定した実データでの取り込み、検索、時刻の metadata、活性、強化も `RealCorpusFixtureTest` で見る。
+- **R-10** [`RealCorpusBenchmarkContractTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_real_corpus_benchmark.py) の `test_fixture_is_canonical_connected_and_matches_gold_nodes`。
+- **R-11** [`VerticalSliceTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_cli_and_eval.py)。CLI の三つのコマンドは、まっさらな環境に入れた wheel でも [`RuntimeWheelTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_runtime_wheel.py) が動かす。CI は、入れた直後の環境で全テストと `eval` を実行する。手元での選び方は[テスト選択の要件と実行方法](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/test-suites.md)にある。
 
 ## 実現
 
-- [benchmark](../../src/neuron_tickets_library/benchmark.py)、[eval](../../src/neuron_tickets_library/evaluation.py)、[CLI と demo](../../src/neuron_tickets_library/cli.py)
-- [固定データの読み込み](../../src/neuron_tickets_library/d1_fixture.py)
-- [D1 からの取得](../../tools/acquire_d1_fixture.py)、[取得の記録の比較](../../tools/compare_d1_provenance.py)
+- [benchmark](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/benchmark.py)、[eval](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/evaluation.py)、[CLI と demo](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/cli.py)
+- [固定データの読み込み](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/d1_fixture.py)
+- [D1 からの取得](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tools/acquire_d1_fixture.py)、[取得の記録の比較](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tools/compare_d1_provenance.py)

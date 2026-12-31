@@ -15,7 +15,7 @@
 
 `neuron_tickets_library_mcp` の `__init__`, `__main__`, `server` も配布する。MCP SDK は従来どおり `.[mcp]` の任意依存であり、core の必須依存にはならない。CPU shortlist と semantic retrieval のモデル依存も、各 API を明示的に使うときだけ別途導入する。
 
-`benchmark`, `d1_fixture`, `evaluation` は実験に見える名前だが、通常 CLI の `benchmark` / `eval` が直接 import するため保持する。`semantic_retrieval` と `cpu_shortlist_retrieval` は静的な runtime import root からは到達しないが、[意味検索](semantic-retrieval.md)と[CPU shortlist](cpu-shortlist-retrieval.md)の利用ガイドが直接 import する API なので保持する。package root、CLI、MCP からの静的 import と、それらの動的 import を監査した。残す module から checkout 専用 module への動的 import はない。Python の任意の外部利用コードによる import までは静的監査で証明できない。
+`benchmark`, `d1_fixture`, `evaluation` は実験に見える名前だが、通常 CLI の `benchmark` / `eval` が直接 import するため保持する。`semantic_retrieval` と `cpu_shortlist_retrieval` は静的な runtime import root からは到達しないが、[意味検索](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/semantic-retrieval.md)と[CPU shortlist](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/cpu-shortlist-retrieval.md)の利用ガイドが直接 import する API なので保持する。package root、CLI、MCP からの静的 import と、それらの動的 import を監査した。残す module から checkout 専用 module への動的 import はない。Python の任意の外部利用コードによる import までは静的監査で証明できない。
 
 ## checkout 専用コード
 

@@ -24,10 +24,10 @@
 ## 適用範囲
 
 - 共有できるのは、同じ PC、同じ OS ユーザーの、手元のファイルだけ。ネットワークドライブ、クラウド同期のフォルダ、離れた場所への配置は保証しない。
-- 解決の順、移行の手順、止まり方、控えの場所の正本は[共通ホーム仕様](../specifications/shared-home.md)。操作は [Windows 版の導入・更新・削除](../guides/windows-installation.md)にある。
+- 解決の順、移行の手順、止まり方、控えの場所の正本は[共通ホーム仕様](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/system/shared-home.md)。操作は [Windows 版の導入・更新・削除](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/guides/windows-installation.md)にある。
 - コアのライブラリの既定は `:memory:` のままにする。R-2 の設定はファイルのデータベースだけに掛ける。
 - R-3 の「自動で動かさない」には、R-5 の `~/.ngr` の移動を含めない。`~/.ngr` は、既定の場所を使う起動のときに、データベースごと移る。
-- `config.json` で選ぶ強化の設定と接続は[共有ローカル MCP](shared-local-mcp.md)、登録とインストーラーは [Windows 版の配布と登録](windows-distribution.md)、チケットの番号は[共有チケット型ナレッジベース](shared-ticket-knowledge-base.md) R-1 が定める。
+- `config.json` で選ぶ強化の設定と接続は[共有ローカル MCP](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/shared-local-mcp.md)、登録とインストーラーは [Windows 版の配布と登録](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/windows-distribution.md)、チケットの番号は[共有チケット型ナレッジベース](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/docs/requirements/shared-ticket-knowledge-base.md) R-1 が定める。
 
 ## 合格条件
 
@@ -45,20 +45,20 @@
   | 判断のグラフの書き出し | `ntl-judgment-graph/v2`（読み込みは `/v1` も） | `ngr-judgment-graph/v1`・`/v2` |
   | Windows 版の manifest | `ntl.windows-package/v1` | `ngr.windows-package/v1` |
 
-- **R-9** 対象は `docs/experiments/`、`tests/evidence/`、`tests/fixtures/` と、判断の ID の `neuron-graph-rag:`。
+- **R-9** 対象は `docs/records/` の実験・観測の記録、`tests/evidence/`、`tests/fixtures/` と、判断の ID の `neuron-graph-rag:`。
 
 ## 確認方法
 
-- **R-1〜R-3** [`DatabaseHomeTest`](../../tests/test_database_home.py) と、[`SharedHomeTest`](../../tests/test_shared_home.py) の `test_precedence_relative_json_and_working_directory`。
-- **R-4** [`SharedHomeTest`](../../tests/test_shared_home.py) の `test_legacy_default_refuses_shadow_database_and_explicit_database_is_preserved` と、同じクラスの移行のテスト。
-- **R-5・R-6** [`LegacyHomeMigrationTest`](../../tests/test_rename_transition.py)。
-- **R-7** [`LegacyEnvironmentTest`・`TicketPrefixTest`・`LegacyContractTest`・`LegacyRegistrationTest`](../../tests/test_rename_transition.py)。
-- **R-8** [`RuntimeWheelTest`](../../tests/test_runtime_wheel.py)。
-- インストールした `NTL.exe` での二つの移行は、[Windows 版の smoke test](../../tests/windows_package_smoke.py) で見る。
+- **R-1〜R-3** [`DatabaseHomeTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_database_home.py) と、[`SharedHomeTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_shared_home.py) の `test_precedence_relative_json_and_working_directory`。
+- **R-4** [`SharedHomeTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_shared_home.py) の `test_legacy_default_refuses_shadow_database_and_explicit_database_is_preserved` と、同じクラスの移行のテスト。
+- **R-5・R-6** [`LegacyHomeMigrationTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_rename_transition.py)。
+- **R-7** [`LegacyEnvironmentTest`・`TicketPrefixTest`・`LegacyContractTest`・`LegacyRegistrationTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_rename_transition.py)。
+- **R-8** [`RuntimeWheelTest`](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/test_runtime_wheel.py)。
+- インストールした `NTL.exe` での二つの移行は、[Windows 版の smoke test](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/windows_package_smoke.py) で見る。
 
 ## 実現
 
-- [データベースの場所と写す操作](../../src/neuron_tickets_library/database_home.py)、[その道具](../../tools/migrate_database.py)
-- [中央設定と環境変数](../../src/neuron_tickets_library/user_config.py)
-- [ホームの移行](../../src/neuron_tickets_library/home_migration.py)
-- [コマンドの名前](../../pyproject.toml)
+- [データベースの場所と写す操作](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/database_home.py)、[その道具](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tools/migrate_database.py)
+- [中央設定と環境変数](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/user_config.py)
+- [ホームの移行](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/src/neuron_tickets_library/home_migration.py)
+- [コマンドの名前](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/pyproject.toml)

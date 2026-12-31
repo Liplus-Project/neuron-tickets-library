@@ -4,7 +4,7 @@ name: Release - verified publish
 # Builds nothing: publishes the CPU and CUDA installers that the main
 # workflow_dispatch run of windows-package.yml (publish_artifacts=true) kept for
 # the candidate commit, after matching them against the SHA-256 in the
-# acceptance result comment. See docs/specifications/windows-package.md.
+# acceptance result comment. See docs/system/windows-package.md.
 
 on:
   workflow_dispatch:

@@ -2,7 +2,7 @@
 
 CPUだけで多言語検索は動作した。ただし、既知 v5 development の問題をこの候補だけで解消できなかった。opt-in の試行用として提供し、標準検索は変えない。
 
-証拠: [development-cpu.json](../../tests/evidence/semantic_retrieval/development-cpu.json)。これは既知の開発用診断であり、未見・確認的評価ではない。旧証拠を書き換えず、holdoutを開かず、GitHub RAGへ再送していない。
+証拠: [development-cpu.json](https://github.com/Liplus-Project/neuron-tickets-library/blob/main/tests/evidence/semantic_retrieval/development-cpu.json)。これは既知の開発用診断であり、未見・確認的評価ではない。旧証拠を書き換えず、holdoutを開かず、GitHub RAGへ再送していない。
 
 | 診断 | 既存hybrid top10内順位 | E5単独全件順位 | E5接続hybrid top10内順位 |
 |---|---:|---:|---:|
